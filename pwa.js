@@ -98,6 +98,9 @@
     const hadController = Boolean(navigator.serviceWorker.controller);
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').then((registration) => {
+        if (registration.waiting && navigator.serviceWorker.controller) {
+          showUpdateBanner(registration.waiting);
+        }
         registration.addEventListener('updatefound', () => {
           const worker = registration.installing;
           if (!worker) return;

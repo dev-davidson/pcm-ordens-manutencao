@@ -1,11 +1,11 @@
 /* PCM Pro — service worker (app instalável / offline) */
-const CACHE = 'pcm-pro-v3-20261213';
+const CACHE = 'pcm-pro-v4-20261213';
 const APP_SHELL = [
   './',
   './index.html',
-  './style.css?v=20261213d',
-  './script.js?v=20261213d',
-  './pwa.js?v=20261213d',
+  './style.css?v=20261213e',
+  './script.js?v=20261213e',
+  './pwa.js?v=20261213e',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
@@ -32,7 +32,7 @@ self.addEventListener('install', (event) => {
     caches.open(CACHE)
       .then((cache) => cache.addAll(APP_SHELL)
         .then(() => Promise.allSettled(CDN_ASSETS.map((url) => cache.add(url)))))
-      .then(() => self.skipWaiting())
+      // Sem skipWaiting aqui: a nova versão espera o usuário tocar em Atualizar.
   );
 });
 
