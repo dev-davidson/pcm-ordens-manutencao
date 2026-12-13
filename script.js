@@ -1,3 +1,4 @@
+function dataLocalISO(d=new Date()){const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;}
 let chartConfiabilidade = null;
 let chartEficiencia = null;
 let chartBacklog = null;
@@ -562,7 +563,7 @@ x: { grid: { display: false }, ticks: { color: '#64748b' } }
 // ==================== CÁLCULOS ====================
 function calcularMetricas() {
 const equipamento = document.getElementById('equipamento').value || 'Não especificado';
-const data = document.getElementById('data').value || new Date().toISOString().split('T')[0];
+const data = document.getElementById('data').value || dataLocalISO();
 const notas = document.getElementById('notas').value || '';
 
 const tempoOperacao = parseFloat(document.getElementById('tempo_operacao').value);
@@ -773,7 +774,7 @@ const url = URL.createObjectURL(blob);
 const a = document.createElement('a');
 a.href = url;
 const usuarioArquivo = String(usuarioAtual).replace(/[^a-zA-Z0-9_-]+/g, '_');
-a.download = `historico_${usuarioArquivo}_${new Date().toISOString().slice(0,10)}.json`;
+a.download = `historico_${usuarioArquivo}_${dataLocalISO()}.json`;
 a.click();
 URL.revokeObjectURL(url);
 }
@@ -799,7 +800,7 @@ const url = URL.createObjectURL(blob);
 const a = document.createElement('a');
 a.href = url;
 const usuarioArquivo = String(usuarioAtual).replace(/[^a-zA-Z0-9_-]+/g, '_');
-a.download = `metricas_${usuarioArquivo}_${new Date().toISOString().slice(0,10)}.csv`;
+a.download = `metricas_${usuarioArquivo}_${dataLocalISO()}.csv`;
 a.click();
 URL.revokeObjectURL(url);
 }
@@ -962,7 +963,7 @@ function novaOrdemManutencao(id=null){
  area.innerHTML=`<section class="om-form" id="om-editor"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><h3><i class="fas fa-clipboard-list"></i> ${atual?'Editar ordem':'Nova Ordem de Manutenção'}</h3><button class="btn btn-sm btn-outline-light" onclick="fecharFormOM()">Fechar</button></div>
  <form id="form-om" onsubmit="salvarOrdemManutencao(event, ${atual?`'${atual.id}'`:'null'})"><div class="om-form-grid">
  <div><label>Número da OM</label><input class="form-control" value="${v('numero')||(!atual?proximoNumeroOM():'')}" readonly></div>
- <div><label>Data de abertura *</label><input class="form-control" name="dataAbertura" type="date" value="${v('dataAbertura')||new Date().toISOString().slice(0,10)}" required></div>
+ <div><label>Data de abertura *</label><input class="form-control" name="dataAbertura" type="date" value="${v('dataAbertura')||dataLocalISO()}" required></div>
  <div><label>Equipamento / TAG *</label><input class="form-control" name="equipamento" value="${v('equipamento')}" required maxlength="120" placeholder="Ex.: Prensa Hidráulica - PR-01"></div>
  <div><label>Setor</label><input class="form-control" name="setor" value="${v('setor')}" maxlength="100"></div>
  <div><label>Tipo de manutenção *</label><select class="form-control" name="tipo" required>${['Corretiva','Preventiva','Preditiva','Inspeção','Melhoria','Lubrificação'].map(x=>`<option ${atual?.tipo===x?'selected':''}>${x}</option>`).join('')}</select></div>
