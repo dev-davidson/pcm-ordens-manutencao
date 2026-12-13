@@ -1160,3 +1160,18 @@ reader.readAsText(file);
 });
 }
 });
+
+// Menu lateral no celular/tablet: fecha ao escolher uma página ou tocar fora
+(function(){
+  const sb=document.getElementById('sidebar');
+  const tg=document.getElementById('menuToggle');
+  if(!sb) return;
+  let backdrop=document.querySelector('.sidebar-backdrop');
+  if(!backdrop){backdrop=document.createElement('div');backdrop.className='sidebar-backdrop';document.body.appendChild(backdrop);}
+  const sync=()=>backdrop.classList.toggle('show', sb.classList.contains('open') && window.innerWidth<=1024);
+  const close=()=>{sb.classList.remove('open');sync();};
+  if(tg) tg.addEventListener('click',()=>setTimeout(sync,0));
+  backdrop.addEventListener('click',close);
+  sb.querySelectorAll('.nav-item').forEach(a=>a.addEventListener('click',close));
+  window.addEventListener('resize',()=>{if(window.innerWidth>1024)close();});
+})();

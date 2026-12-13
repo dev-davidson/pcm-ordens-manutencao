@@ -1481,3 +1481,29 @@ label,
  .om-doc-sign{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:22px;break-inside:avoid}.om-doc-sign div{text-align:center;padding-top:18px}.om-doc-sign span{display:block;border-top:1px solid #475569;padding-top:5px}.om-doc-sign strong{display:block;font-size:7.5pt}.om-doc-sign small{display:block;color:#64748b;font-size:6.5pt;margin-top:3px}
  .om-doc-footer{display:flex;justify-content:space-between;border-top:1px solid #cbd5e1;margin-top:14px;padding-top:6px;color:#64748b;font-size:6.5pt}
 }
+
+/* RESPONSIVO CELULAR/TABLET — menu lateral retrátil (12/12/2026) */
+@media (max-width: 1024px) {
+  .sidebar { width: min(280px, 85vw); transform: translateX(-105%); position: fixed; z-index: 1000; }
+  .sidebar.open { transform: translateX(0); box-shadow: 8px 0 30px rgba(0,0,0,.45); }
+  .main-content { margin-left: 0 !important; width: 100%; }
+  .menu-toggle { display: inline-flex !important; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+  .sidebar-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 999; opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .sidebar-backdrop.show { opacity: 1; pointer-events: auto; }
+  .main-header { flex-wrap: wrap; gap: 8px; }
+  .header-left { flex: 1 1 auto; min-width: 0; }
+  .search-bar { flex: 1 1 140px; min-width: 0; }
+  .search-bar input { width: 100%; min-width: 0; }
+  .header-right { flex: 0 1 auto; }
+  .pages, .page { max-width: 100%; overflow-x: hidden; }
+  table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  pre, code { max-width: 100%; overflow-x: auto; }
+  img, canvas { max-width: 100% !important; }
+}
+@media (max-width: 640px) {
+  .date-time { display: none !important; }
+  .user-name { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stats-grid, .om-stats { grid-template-columns: 1fr 1fr !important; }
+  .sidebar-header { padding: 18px 20px; }
+  .nav-item { padding: 12px 18px; font-size: 1rem; }
+}
