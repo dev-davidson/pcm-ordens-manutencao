@@ -1,0 +1,2076 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PCM Dashboard - Métricas de Manutenção</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://unpkg.com/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- TELA DE LOGIN -->
+<div id="tela-login" class="login-container">
+<div class="login-card">
+<div class="login-icon">
+<i class="fas fa-chart-line"></i>
+</div>
+<h2>PCM 4.0 Dashboard</h2>
+<p class="login-subtitle">Métricas de Manutenção</p>
+
+<div class="login-form">
+<div class="input-group-login">
+<i class="fas fa-user"></i>
+<input type="text" id="login-usuario" placeholder="Seu nome" autocomplete="off">
+</div>
+
+<div class="input-group-login">
+<i class="fas fa-lock"></i>
+<input type="password" id="login-senha" placeholder="Senha" autocomplete="off">
+</div>
+
+<button onclick="fazerLogin()" class="btn-login">
+<i class="fas fa-sign-in-alt"></i> Entrar
+</button>
+
+<div id="login-erro" class="login-erro"></div>
+</div>
+
+<div class="login-footer">
+<small>Acesso restrito - Senha: 12345</small>
+</div>
+</div>
+</div>
+
+<!-- DASHBOARD PRINCIPAL -->
+<div id="dashboard-principal" class="dashboard-container" style="display: none;">
+<!-- MENU LATERAL -->
+<aside class="sidebar" id="sidebar">
+<div class="sidebar-header">
+<i class="fas fa-chart-line"></i>
+<span>PCM 4.0</span>
+</div>
+<nav class="sidebar-nav">
+<a href="#" class="nav-item active" data-page="dashboard">
+<i class="fas fa-tachometer-alt"></i>
+<span>Dashboard</span>
+</a>
+<a href="#" class="nav-item" data-page="ordens"><i class="fas fa-clipboard-list"></i><span>Ordens de Manutenção</span></a>
+<a href="#" class="nav-item" data-page="metricas">
+<i class="fas fa-calculator"></i>
+<span>Indicadores</span>
+</a>
+
+<a href="#" class="nav-item" data-page="anotacoes">
+<i class="fas fa-sticky-note"></i>
+<span>Anotações</span>
+</a>
+
+<a href="#" class="nav-item" data-page="historico">
+<i class="fas fa-history"></i>
+<span>Histórico</span>
+</a>
+
+<a href="#" class="nav-item" data-page="config">
+<i class="fas fa-sliders-h"></i>
+<span>Configurações</span>
+</a>
+
+<a href="#" class="nav-item" data-page="documentacao">
+<i class="fas fa-book-open"></i>
+<span>Documentação</span>
+</a>
+
+<!-- Página Agenda PCM -->
+ <a href="#" class="nav-item" data-page="agenda">
+    <i class="fas fa-calendar-week"></i>
+    <span>Agenda PCM</span>
+</a>
+
+<!-- PÁGINA CÓDIGOS PYTHON -->
+<a href="#" class="nav-item" data-page="codigos">
+    <i class="fab fa-python"></i>
+    <span>Códigos Python</span>
+</a>
+
+</nav>
+<div class="sidebar-footer">
+<button id="btn-sair" class="btn-theme">
+<i class="fas fa-sign-out-alt"></i>
+<span>Sair</span>
+</button>
+</div>
+</aside>
+
+<!-- CONTEÚDO PRINCIPAL -->
+<main class="main-content">
+<header class="main-header">
+<div class="header-left">
+<button class="menu-toggle" id="menuToggle">
+<i class="fas fa-bars"></i>
+</button>
+<div class="search-bar">
+<i class="fas fa-search"></i>
+<input type="search" id="busca-global-equipamento" placeholder="Buscar equipamento..." aria-label="Buscar equipamento no histórico">
+</div>
+</div>
+<div class="header-right">
+<div class="date-time" id="header-data-hora"></div>
+<div class="user-info">
+<span class="user-name" id="nome-usuario-header">Usuário</span>
+<i class="fas fa-user-circle fa-2x"></i>
+</div>
+</div>
+</header>
+
+<div class="pages">
+<!-- Página Dashboard -->
+<div id="page-dashboard" class="page active">
+<!-- Cards de resumo -->
+<div class="stats-grid" id="stats-grid">
+<div class="stat-card">
+<div class="stat-icon">
+<i class="fas fa-chart-line"></i>
+</div>
+<div class="stat-info">
+<h3 id="card-mtbf">--</h3>
+<p>MTBF (min)</p>
+</div>
+</div>
+<div class="stat-card">
+<div class="stat-icon">
+<i class="fas fa-clock"></i>
+</div>
+<div class="stat-info">
+<h3 id="card-mttr">--</h3>
+<p>MTTR (min)</p>
+</div>
+</div>
+<div class="stat-card">
+<div class="stat-icon">
+<i class="fas fa-percent"></i>
+</div>
+<div class="stat-info">
+<h3 id="card-disponibilidade">--</h3>
+<p>Disponibilidade</p>
+</div>
+</div>
+<div class="stat-card">
+<div class="stat-icon">
+<i class="fas fa-chart-simple"></i>
+</div>
+<div class="stat-info">
+<h3 id="card-confiabilidade">--</h3>
+<p>Confiabilidade</p>
+</div>
+</div>
+</div>
+
+<!-- TREEMAP -->
+<div class="chart-card">
+<div class="chart-header">
+<h3><i class="fas fa-chart-simple"></i> Painel de Indicadores</h3>
+<p>Resumo dos indicadores do último cálculo realizado</p>
+</div>
+<div id="treemap-container"></div>
+</div>
+
+<!-- GAUGE + WATERFALL -->
+<div class="chart-row">
+<div class="chart-col">
+<div class="chart-card">
+<div class="chart-header">
+<h3><i class="fas fa-tachometer-alt"></i> Disponibilidade - Gauge</h3>
+<p>Meta: 85%</p>
+</div>
+<div id="gauge-container"></div>
+</div>
+</div>
+<div class="chart-col">
+<div class="chart-card">
+<div class="chart-header">
+<h3><i class="fas fa-chart-line"></i> Evolução da Disponibilidade</h3>
+<p>Comparação da disponibilidade entre os últimos cálculos</p>
+</div>
+<div id="waterfall-container"></div>
+</div>
+</div>
+</div>
+
+<!-- Últimos cálculos -->
+<div class="recent-card">
+<div class="card-header-custom">
+<h3><i class="fas fa-history"></i> Últimos Cálculos</h3>
+<button class="btn-sm btn-outline" id="verTodosBtn">Ver Todos</button>
+</div>
+<div id="recent-list" class="recent-list"></div>
+</div>
+</div>
+
+<!-- Página Indicadores -->
+<div id="page-metricas" class="page">
+<form id="formulario">
+<div class="form-section">
+<div class="section-title">
+<i class="fas fa-info-circle"></i>
+<h4>Informações Básicas</h4>
+</div>
+<div class="row g-3">
+<div class="col-md-6">
+<label for="equipamento">Equipamento:</label>
+<input type="text" id="equipamento" class="form-control" placeholder="Ex: Prensa Hidráulica">
+</div>
+<div class="col-md-6">
+<label for="data">Data:</label>
+<input type="date" id="data" class="form-control">
+</div>
+</div>
+</div>
+
+<div class="form-section">
+<div class="section-title">
+<i class="fas fa-stopwatch"></i>
+<h4>Tempo e Falhas</h4>
+</div>
+<div class="row g-3">
+<div class="col-md-6">
+<div class="card p-3">
+<label><i class="fas fa-chart-line"></i> <strong>MTBF</strong></label>
+<label class="mt-2">Tempo de Operação (min):</label>
+<input type="number" id="tempo_operacao" class="form-control">
+<label class="mt-2">Total de Paradas:</label>
+<input type="number" id="falhas_mtbf" class="form-control">
+<small class="text-muted mt-2">MTBF = Tempo Operação / Paradas</small>
+</div>
+</div>
+<div class="col-md-6">
+<div class="card p-3">
+<label><i class="fas fa-tools"></i> <strong>MTTR</strong></label>
+<label class="mt-2">Tempo de Reparo (min):</label>
+<input type="number" id="tempo_reparo" class="form-control">
+<label class="mt-2">Total de Paradas:</label>
+<input type="number" id="falhas_mttr" class="form-control">
+<small class="text-muted mt-2">MTTR = Tempo Reparo / Paradas</small>
+</div>
+</div>
+<div class="col-md-6">
+<div class="card p-3">
+<label><i class="fas fa-chart-line"></i> <strong>Confiabilidade</strong></label>
+<label class="mt-2">Tempo (t) para Confiabilidade:</label>
+<input type="number" step="0.01" id="t" class="form-control">
+<small class="text-muted mt-2">Confiabilidade = e^(-t/MTBF) × 100</small>
+</div>
+</div>
+<div class="col-md-6">
+<div class="card p-3">
+<label><i class="fas fa-chart-bar"></i> <strong>Resultados</strong></label>
+<label class="mt-2">MTBF (min):</label>
+<input type="number" id="mtbf" class="form-control" readonly>
+<label class="mt-2">MTTR (min):</label>
+<input type="number" id="mttr" class="form-control" readonly>
+</div>
+</div>
+</div>
+</div>
+
+<div class="form-section">
+<div class="section-title">
+<i class="fas fa-coins"></i>
+<h4>Custo e Equipamentos</h4>
+</div>
+<div class="row g-3">
+<div class="col-md-6">
+<div class="card p-3">
+<label><i class="fas fa-dollar-sign"></i> <strong>CPMV</strong></label>
+<label class="mt-2">Custo de Manutenção (R$):</label>
+<input type="number" step="0.01" id="custo_manutencao" class="form-control">
+<label class="mt-2">Valor do Ativo (R$):</label>
+<input type="number" step="0.01" id="valor_ativos" class="form-control">
+<small class="text-muted mt-2">CPMV = (Custo / Valor Ativo) × 100</small>
+</div>
+</div>
+<div class="col-md-6">
+<div class="card p-3">
+<label><i class="fas fa-percent"></i> <strong>Disponibilidade</strong></label>
+<label class="mt-2">MTBF (min):</label>
+<input type="number" step="0.01" id="disp_mtbf" class="form-control" readonly>
+<label class="mt-2">MTBF + MTTR (min):</label>
+<input type="number" step="0.01" id="disp_mtbf_mttr" class="form-control" readonly>
+<small class="text-muted mt-2">Disponibilidade = MTBF / (MTBF+MTTR) × 100</small>
+</div>
+</div>
+</div>
+</div>
+
+<div class="form-section">
+<div class="section-title">
+<i class="fas fa-clipboard-list"></i>
+<h4>Programação de OS</h4>
+</div>
+<div class="row g-3">
+<div class="col-md-6">
+<div class="card p-3">
+<label><i class="fas fa-check-circle"></i> <strong>FMP</strong></label>
+<label class="mt-2">Preventiva Realizada:</label>
+<input type="number" step="0.01" id="realizado" class="form-control">
+<label class="mt-2">Preventiva Programada:</label>
+<input type="number" step="0.01" id="programado" class="form-control">
+<label class="mt-2">% Cumprimento:</label>
+<input type="number" step="0.01" id="total_os" class="form-control" readonly>
+</div>
+</div>
+<div class="col-md-6">
+<div class="card p-3">
+<label><i class="fas fa-chart-line"></i> <strong>Cumprimento da Programação</strong></label>
+<label class="mt-2">HH Serviços Executados:</label>
+<input type="number" step="0.01" id="hhExecutada" class="form-control">
+<label class="mt-2">HH Serviços Planejados:</label>
+<input type="number" step="0.01" id="hhPlanejada" class="form-control">
+<label class="mt-2">% Cumprimento:</label>
+<input type="number" step="0.01" id="total_prog" class="form-control" readonly>
+</div>
+</div>
+</div>
+</div>
+
+<div class="form-section">
+<div class="section-title">
+<i class="fas fa-hourglass-half"></i>
+<h4>Backlog</h4>
+</div>
+<div class="row g-3">
+<div class="col-md-6">
+<div class="card p-3">
+<label><i class="fas fa-database"></i> <strong>Backlog</strong></label>
+<label class="mt-2">Carga Horária Total (horas):</label>
+<input type="number" step="0.01" id="carga_horaria_os" class="form-control">
+<label class="mt-2">Capacidade Disponível (horas):</label>
+<input type="number" step="0.01" id="capacidade_horas" class="form-control">
+<label class="mt-2">Backlog (semanas):</label>
+<input type="number" step="0.01" id="backlog" class="form-control" readonly>
+</div>
+</div>
+<div class="col-md-6">
+<div class="card p-3">
+<label><i class="fas fa-exclamation-triangle"></i> <strong>Taxa de Atraso</strong></label>
+<label class="mt-2">OS Atrasadas:</label>
+<input type="number" step="1" id="os_atrasadas" class="form-control">
+<label class="mt-2">Total de OS:</label>
+<input type="number" step="1" id="total_os_backlog" class="form-control">
+<label class="mt-2">Taxa de Atraso (%):</label>
+<input type="number" step="0.01" id="taxa_atraso" class="form-control" readonly>
+</div>
+</div>
+</div>
+</div>
+
+<div class="form-section">
+<div class="section-title">
+<i class="fas fa-pen-alt"></i>
+<h4>Observações</h4>
+</div>
+<textarea id="notas" class="form-control" rows="2" placeholder="Anotações importantes..."></textarea>
+</div>
+
+<div class="text-center mt-4">
+<button type="button" onclick="calcularMetricas()" class="btn btn-primary px-5 py-2">
+<i class="fas fa-calculator me-2"></i>Calcular
+</button>
+<button type="button" onclick="limparFormulario()" class="btn btn-secondary px-5 py-2 ms-2">
+<i class="fas fa-eraser me-2"></i>Novo Cálculo
+</button>
+</div>
+</form>
+
+<div id="resultados" class="mt-4"></div>
+<div id="gerar-pdf" class="text-center mt-3" style="display: none;">
+<button onclick="gerarPDF()" class="btn btn-success"><i class="fas fa-file-pdf"></i> PDF</button>
+<button onclick="exportarCSV()" class="btn btn-secondary"><i class="fas fa-file-csv"></i> CSV</button>
+</div>
+</div>
+
+<!-- Página Anotações -->
+<div id="page-anotacoes" class="page">
+<div class="anotacoes-container">
+<div class="anotacoes-header">
+<h3><i class="fas fa-sticky-note"></i> Bloco de Anotações</h3>
+<p>Serviços a serem programados / Lembrete de tarefas</p>
+</div>
+
+<div class="calendario-area">
+<div class="calendario-card">
+<div class="calendario-header">
+<span></span>
+</div>
+<div class="calendario-body">
+<div class="data-atual" id="data-atual"></div>
+<div class="hora-atual" id="hora-atual"></div>
+</div>
+</div>
+</div>
+
+<div class="nova-anotacao">
+<textarea id="nova-anotacao-texto" class="form-control" rows="3" placeholder="Digite aqui o serviço a ser programado..."></textarea>
+<button onclick="adicionarAnotacao()" class="btn btn-primary mt-2">
+<i class="fas fa-plus"></i> Adicionar Anotação
+</button>
+</div>
+
+<div class="lista-anotacoes">
+<h4><i class="fas fa-list"></i> Minhas Anotações</h4>
+<div id="anotacoes-list" class="anotacoes-list"></div>
+</div>
+</div>
+</div>
+
+<!-- Página Histórico -->
+<div id="page-historico" class="page">
+<div class="filtros-bar">
+<input type="text" id="filtro-equipamento" class="form-control" placeholder="Filtrar por equipamento">
+<input type="date" id="filtro-data" class="form-control">
+<button onclick="exibirHistorico()" class="btn btn-outline-primary"><i class="fas fa-search"></i> Filtrar</button>
+<button onclick="exportarHistorico()" class="btn btn-outline-secondary"><i class="fas fa-download"></i> Exportar</button>
+<button onclick="document.getElementById('importar-historico').click()" class="btn btn-outline-secondary"><i class="fas fa-upload"></i> Importar</button>
+<button onclick="atualizarInformacoes()" class="btn btn-outline-danger"><i class="fas fa-trash"></i> Limpar</button>
+</div>
+<input type="file" id="importar-historico" accept=".json" class="d-none">
+<ul id="lista-historico" class="historico-list"></ul>
+</div>
+
+<!-- Página Agenda PCM -->
+ 
+<div id="page-agenda" class="page">
+    <div class="documentacao-card">
+        <h3><i class="fas fa-calendar-week"></i>Agenda Semanal PCM</h3>
+        <p>Rotina padrão de Planejamento e Controle da Manutenção.</p>
+        <!-- SEGUNDA -->
+        <div class="agenda-dia">
+            <h5>SEGUNDA-FEIRA</h5>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">07:00–07:30</div>
+                <div class="agenda-titulo">Revisar semana anterior</div>
+                <div class="agenda-desc">Ver OMs executadas, pendências, atraso de programação, backlog e desvios da semana anterior.</div>
+                <div class="agenda-desc">Códigos ideais - 03, 04, 12, 16, 19</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">07:30–08:00</div>
+                <div class="agenda-titulo">Atualizar base</div>
+                <div class="agenda-desc">Conferir exportação TOTVS, datas, equipes, campos vazios e padronização dos dados</div>
+                <div class="agenda-desc">Códigos ideais - 01, 02</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">08:00–09:30</div>
+                <div class="agenda-titulo">Fechamento dos indicadores</div>
+                <div class="agenda-desc">Calcular MTTR, MTBF, Disponibilidade, Backlog, Eficiência, Preventiva x Corretiva e gerar o fechamento semanal</div>
+                <div class="agenda-desc">Códigos ideais - 11, 12, 16, 17, 24, 26, 27, 29, 30, 31</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">09:30–10:00</div>
+                <div class="agenda-titulo">Analisar desvios</div>
+                <div class="agenda-desc">Identificar estouros de HH, serviços repetitivos, desvios de planejamento e equipamentos críticos</div>
+                <div class="agenda-desc">Códigos ideais - 13, 14, 15, 23</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">10:00–11:00</div>
+                <div class="agenda-titulo">Programação de preventivas e preparação da semana</div>
+                <div class="agenda-desc">Conferir planos preventivos, materiais, HH, recursos e serviços que iniciarão na semana. Deixar a programação preventiva preparada antes das 12h.</div>
+                <div class="agenda-desc">Códigos ideais - 20, 29, 30</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">11:00–12:00</div>
+                <div class="agenda-titulo">Preparação de serviços</div>
+                <div class="agenda-desc">Consultar histórico dos equipamentos, validar materiais, identificar serviços grandes e preparar futuras OMs</div>
+                <div class="agenda-desc">Códigos ideais - 06, 07, 08, 09, 18</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">12:00–13:00</div>
+                <div class="agenda-titulo">Intervalo</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">13:00–14:30</div>
+                <div class="agenda-titulo">Planejamento futuro</div>
+                <div class="agenda-desc">Planejar escopo, HH, recursos, equipes, reincidências e necessidade de revisão de planos</div>
+                <div class="agenda-desc">Códigos ideais - 20, 21, 22, 23</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">14:30–15:30</div>
+                <div class="agenda-titulo">Consolidar parada</div>
+                <div class="agenda-desc">Avaliar impacto das corretivas, carga de HH, equipes envolvidas e necessidade de ajustes</div>
+                <div class="agenda-desc">Códigos ideais - 14, 15, 22, 28</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">15:00–16:00</div>
+                <div class="agenda-titulo">Fechar e entregar a programação da manutenção</div>
+                <div class="agenda-desc">Consolidar preventivas e corretivas, revisar prioridades, HH, materiais e recursos. Entregar a programação aos mecânicos e eletricista uma hora antes da parada da fábrica (16h; às sextas-feiras, antecipar para 15h).</div>
+                <div class="agenda-desc">Códigos ideais - 14, 15, 22, 28, 31</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">16:00–17:00</div>
+                <div class="agenda-titulo">Alinhamento e organização</div>
+                <div class="agenda-desc">Compartilhar informações, gerar relatórios, fechamento em Excel e gráficos para gestão</div>
+                <div class="agenda-desc">Códigos ideais - 31, 35, 36, 37, 38</div>
+            </div>
+        </div>
+
+        <!-- TERÇA -->
+        <div class="agenda-dia">
+            <h5>TERÇA-FEIRA</h5>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">07:00–07:30</div>
+                <div class="agenda-titulo">Revisar ocorrências</div>
+                <div class="agenda-desc">Ver falhas, serviços incompletos, mudanças e pendências.</div>
+                <div class="agenda-desc">Códigos ideais - 03, 04, 16, 19</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">07:30–08:00</div>
+                <div class="agenda-titulo">Atualizar base</div>
+                <div class="agenda-desc">Atualizar planilha e conferir campos-chave, status, datas e HH.</div>
+                <div class="agenda-desc">Códigos ideais - 01, 02</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">08:00–09:00</div>
+                <div class="agenda-titulo">Organizar inspeções e preventivas</div>
+                <div class="agenda-desc">Confirmar planos que começam cedo; checar O.M., escopo e prioridade.</div>
+                <div class="agenda-desc">Códigos ideais - 20, 29, 30</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">09:00–10:30</div>
+                <div class="agenda-titulo">Planejamento técnico</div>
+                <div class="agenda-desc">Detalhar escopo, sequência, HH, materiais, ferramentas, riscos e recursos. Quarta: analisar HH, equipes, tipos e reincidências. Quinta: preparar serviços das próximas paradas.</div>
+                <div class="agenda-desc">Códigos ideais - 10, 11, 13, 14, 20, 21</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">10:30–11:00</div>
+                <div class="agenda-titulo">Verificar materiais e restrições</div>
+                <div class="agenda-desc">Checar materiais, ferramentas, mão de obra, permissões, bloqueios e acesso.</div>
+                <div class="agenda-desc">Códigos ideais - 06, 07, 08, 09</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">11:00–12:00</div>
+                <div class="agenda-titulo">Revisar prioridades</div>
+                <div class="agenda-desc">Revisar backlog, prioridades, inspeções, preventivas e O.M. futuras.</div>
+                <div class="agenda-desc">Códigos ideais - 16, 17, 18, 19, 28</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">12:00–13:00</div>
+                <div class="agenda-titulo">Intervalo</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">13:00–14:30</div>
+                <div class="agenda-titulo">Planejar O.M. Futuras</div>
+                <div class="agenda-desc">Planejar O.M. futuras. Quarta: desenvolver/validar análises Python. Quinta: antecipar programação da próxima semana.</div>
+                <div class="agenda-desc">Códigos ideais - 20, 21, 22, 23, 24, 25, 26</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">14:30–15:30</div>
+                <div class="agenda-titulo">Consolidar parada</div>
+                <div class="agenda-desc">Revisar programação e incorporar corretivas surgidas durante o dia, considerando capacidade e prioridades.</div>
+                <div class="agenda-desc">Códigos ideais - 14, 15, 22, 28</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">15:30–16:00</div>
+                <div class="agenda-titulo">Entregar programação</div>
+                <div class="agenda-desc">Conferir sequência, O.M., recursos, materiais, riscos e restrições; comunicar equipe.</div>
+                <div class="agenda-desc">Códigos ideais - 31</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">16:00–17:00</div>
+                <div class="agenda-titulo">Alinhamento</div>
+                <div class="agenda-desc">Registrar mudanças, pendências e preparação futura.</div>
+                <div class="agenda-desc">Códigos ideais - 31, 35, 36, 37</div>
+            </div>
+        </div>
+
+        <!-- QUARTA -->
+        <div class="agenda-dia">
+            <h5>QUARTA-FEIRA</h5>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">07:00–07:30</div>
+                <div class="agenda-titulo">Revisar ocorrências</div>
+                <div class="agenda-desc">Ver status das OMs, HH faltando, backlog, atrasos e pendências críticas</div>
+                <div class="agenda-desc">Códigos ideais - 03, 04, 19</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">07:30–08:00</div>
+                <div class="agenda-titulo">Atualizar base</div>
+                <div class="agenda-desc">Conferir exportação do TOTVS, padronizar equipes, datas e validar a base.</div>
+                <div class="agenda-desc">Códigos ideais - 01, 02</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">08:00–09:00</div>
+                <div class="agenda-titulo">Organizar inspeções e preventivas</div>
+                <div class="agenda-desc">Verificar planos preventivos, distribuição dos tipos de manutenção e prioridades</div>
+                <div class="agenda-desc">Códigos ideais - 20, 29 30</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">09:00–10:30</div>
+                <div class="agenda-titulo">Análise de Dados e Python</div>
+                <div class="agenda-desc">Analisar HH por tipo, planejador, equipe, reincidências e desvios de planejamento</div>
+                <div class="agenda-desc">Códigos ideais - 21, 22, 22, 13, 14</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">10:30–11:00</div>
+                <div class="agenda-titulo">Verificar materiais e restrições</div>
+                <div class="agenda-desc">Consultar histórico dos equipamentos e validar necessidades de materiais e recursos</div>
+                <div class="agenda-desc">Códigos ideais - 06, 07, 08, 09</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">11:00–12:00</div>
+                <div class="agenda-titulo">Revisar prioridades</div>
+                <div class="agenda-desc">Avaliar backlog, semanas de backlog, atrasos e impacto das intervenções com linha parada</div>
+                <div class="agenda-desc">Códigos ideais - 16, 17, 18, 19, 28</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">12:00–13:00</div>
+                <div class="agenda-titulo">Intervalo</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">13:00–14:30</div>
+                <div class="agenda-titulo">Desenvolvimento de Análises Python</div>
+                <div class="agenda-desc">Desenvolver e validar indicadores de manutenção: MTTR, MTBF, Disponibilidade e Paradas</div>
+                <div class="agenda-desc">Códigos ideais - 24, 25, 26, 27, 28</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">14:30–15:30</div>
+                <div class="agenda-titulo">Consolidar parada</div>
+                <div class="agenda-desc">Ver carga de HH, equipes, serviços críticos e impacto das intervenções</div>
+                <div class="agenda-desc">Códigos ideais - 14, 15, 22, 28</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">15:30–16:00</div>
+                <div class="agenda-titulo">Entregar programação</div>
+                <div class="agenda-desc">Gerar o Boletim Executivo PCM para programação e gestão</div>
+                <div class="agenda-desc">Códigos ideais - 31</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">16:00–17:00</div>
+                <div class="agenda-titulo">Alinhamento</div>
+                <div class="agenda-desc">Compartilhar resultados, salvar relatórios, gráficos e fechamento da análise</div>
+                <div class="agenda-desc">Códigos ideais - 31, 35, 36, 37, 38</div>
+            </div>
+        </div>
+
+        <!-- QUINTA -->
+        <div class="agenda-dia">
+            <h5>QUINTA-FEIRA</h5>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">07:00–07:30</div>
+                <div class="agenda-titulo">Revisar ocorrências</div>
+                <div class="agenda-desc">Ver falhas, OMs pendentes, backlog e atrasos que podem impactar a programação da próxima semana</div>
+                <div class="agenda-desc">Códigos ideais - 03, 04, 16, 19</div>
+            </div>
+
+
+            <div class="agenda-item">
+                <div class="agenda-hora">07:30–08:00</div>
+                <div class="agenda-titulo">Atualizar base</div>
+                <div class="agenda-desc">Conferir exportação TOTVS, datas, equipes, HH e garantir que a base esteja limpa para planejamento</div>
+                <div class="agenda-desc">Códigos ideais - 01, 02</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">08:00–09:00</div>
+                <div class="agenda-titulo">Organizar inspeções e preventivas</div>
+                <div class="agenda-desc">Verificar planos preventivos, distribuição dos tipos de manutenção e serviços prioritários</div>
+                <div class="agenda-desc">Códigos ideais - 20, 29, 30</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">09:00–10:30</div>
+                <div class="agenda-titulo">Preparação Futura</div>
+                <div class="agenda-desc">Identificar planos com maior consumo de HH, equipes mais carregadas, reincidências e serviços críticos para futuras paradas</div>
+                <div class="agenda-desc">Códigos ideais - 20, 21, 22, 23, 14</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">10:30–11:00</div>
+                <div class="agenda-titulo">Verificar materiais e restrições</div>
+                <div class="agenda-desc">Levantar histórico dos equipamentos, validar materiais, ferramentas e restrições operacionais</div>
+                <div class="agenda-desc">Códigos ideais - 06, 07, 08, 09</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">11:00–12:00</div>
+                <div class="agenda-titulo">Revisar prioridades</div>
+                <div class="agenda-desc">Revisar backlog, semanas de backlog, atrasos, corretivas críticas e atividades com equipamento parado</div>
+                <div class="agenda-desc">Códigos ideais - 16, 17, 18, 19, 28</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">12:00–13:00</div>
+                <div class="agenda-titulo">Intervalo</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">13:00–14:30</div>
+                <div class="agenda-titulo">Antecipar Programação da Próxima Semana</div>
+                <div class="agenda-desc">Antecipar programação da próxima semana, validar recursos e avaliar impacto na confiabilidade dos ativos</div>
+                <div class="agenda-desc">Códigos ideais - 20, 21, 22, 23, 26, 27</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">14:30–15:30</div>
+                <div class="agenda-titulo">Consolidar parada</div>
+                <div class="agenda-desc">Verificar carga de HH, distribuição das equipes, impacto das corretivas e capacidade disponível</div>
+                <div class="agenda-desc">Códigos ideais - 14, 15, 22, 28</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">15:30–16:00</div>
+                <div class="agenda-titulo">Entregar programação</div>
+                <div class="agenda-desc">Gerar Boletim Executivo PCM e consolidar a programação semanal preliminar</div>
+                <div class="agenda-desc">Códigos ideais - 31</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">16:00–17:00</div>
+                <div class="agenda-titulo">Alinhamento</div>
+                <div class="agenda-desc">Compartilhar relatórios, fechamento preliminar, exportações para Excel e gráficos para gestão</div>
+                <div class="agenda-desc">Códigos ideais - 31, 35, 36, 37, 38</div>
+            </div>
+        </div>
+
+        <!-- SEXTA -->
+        <div class="agenda-dia">
+            <h5>SEXTA-FEIRA</h5>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">07:00–07:30</div>
+                <div class="agenda-titulo">Revisar ocorrências</div>
+                <div class="agenda-desc">Fechar a semana verificando pendências, OMs não executadas, HH faltantes e atrasos</div>
+                <div class="agenda-desc">Códigos ideais - 03, 04, 16, 19</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">07:30–08:00</div>
+                <div class="agenda-titulo">Atualizar base</div>
+                <div class="agenda-desc">Garantir que a base utilizada para a programação da próxima semana esteja limpa e confiável</div>
+                <div class="agenda-desc">Códigos ideais - 01, 02</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">08:00–09:00</div>
+                <div class="agenda-titulo">Organizar inspeções e preventivas</div>
+                <div class="agenda-desc">Verificar planos preventivos, distribuição dos tipos de manutenção e serviços prioritários da semana seguinte</div>
+                <div class="agenda-desc">Códigos ideais - 20, 29, 30</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">09:00–10:00</div>
+                <div class="agenda-titulo">Revisar backlog e prioridades</div>
+                <div class="agenda-desc">Avaliar backlog, semanas de backlog, OMs atrasadas, criticidade e impacto na produção</div>
+                <div class="agenda-desc">Códigos ideais - 16, 17, 18, 19, 28</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">10:00–11:00</div>
+                <div class="agenda-titulo">Preparar próxima semana</div>
+                <div class="agenda-desc">Validar planos, HH necessários, equipes, serviços repetitivos e recursos para a próxima programação</div>
+                <div class="agenda-desc">Códigos ideais - 20, 21, 22, 23</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">11:00–12:00</div>
+                <div class="agenda-titulo">Verificar materiais e restrições</div>
+                <div class="agenda-desc">Confirmar materiais, histórico dos equipamentos, ferramentas e serviços preparados</div>
+                <div class="agenda-desc">Códigos ideais - 06, 07, 08, 09</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">12:00–13:00</div>
+                <div class="agenda-titulo">Intervalo</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">13:00–14:00</div>
+                <div class="agenda-titulo">Consolidar programação</div>
+                <div class="agenda-desc">Revisar carga de HH, capacidade das equipes e serviços de maior impacto</div>
+                <div class="agenda-desc">Códigos ideais - 14, 15, 20, 22</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">14:00–14:45</div>
+                <div class="agenda-titulo">Incorporar corretivas</div>
+                <div class="agenda-desc">Inserir corretivas surgidas na semana sem comprometer a capacidade da próxima programação</div>
+                <div class="agenda-desc">Códigos ideais - 13, 16, 19, 28</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">14:45–15:00</div>
+                <div class="agenda-titulo">Entregar programação</div>
+                <div class="agenda-desc">Gerar o Boletim Executivo e consolidar a programação final</div>
+                <div class="agenda-desc">Códigos ideais - 31</div>
+            </div>
+
+            <div class="agenda-item">
+                <div class="agenda-hora">15:00–17:00</div>
+                <div class="agenda-titulo">Planejamento futuro e lições aprendidas</div>
+                <div class="agenda-desc">Fechar a semana, distribuir relatórios, exportar Excel, gerar gráficos e registrar lições aprendidas</div>
+                <div class="agenda-desc">Códigos ideais - 31, 35, 36, 37, 38</div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- ----------------------------------------------------------------------------- -->
+<!-- PÁGINA CÓDIGOS PYTHON -->
+<div id="page-codigos" class="page">
+<div class="documentacao-card">
+<h3><i class="fab fa-python"></i>Biblioteca Python PCM</h3>
+<p>Biblioteca de códigos para análise PCM, TOTVS, Backlog, MTBF, MTTR, Disponibilidade e Programação.</p>
+
+<!-- CARD 01 -->
+<div class="agenda-dia">
+<h5>01 - CONFERÊNCIA DA PLANILHA TOTVS</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 01</div>
+<div class="agenda-titulo">Abrir a planilha do TOTVS e conferir as colunas</div>
+<div class="agenda-desc">Abre o arquivo Pasta2.xlsx e mostra todas as colunas exportadas.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+
+df = pd.read_excel(
+    arquivo,
+    sheet_name="HH"
+)
+
+df.info()
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong>xxx OMs e xx colunas. ('Estab' até 'Ultimo Reporte'). Serve para conferir se a planilha exportada do TOTVS veio completa.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+<!-- CARD 02 -->
+<div class="agenda-dia">
+<h5>02 - Conferência da Planilha do TOTVS</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 02</div>
+<div class="agenda-titulo">Corrigir nomes de equipe e datas antes de calcular</div>
+<div class="agenda-desc">Deixa todas as equipes em maiúsculo (juntando 'mec' e 'MEC'), tira espaços sobrando e arruma o formato das datas.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+df["Equipe"] = df["Equipe"].astype(str).str.strip().str.upper()
+df["Desc. Manutenção"] = df["Desc. Manutenção"].astype(str).str.strip()
+
+for col in ["Dt Manut.", "Primeiro Reporte", "Ultimo Reporte"]:
+    df[col] = pd.to_datetime(df[col], errors="coerce")
+
+print(df[["O.M", "Equipe", "Dt Manut.", "Primeiro Reporte"]].head())
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong>Evita que a mesma equipe seja contada separada por erro de digitação e impede erro na conta de dias de atraso.</div>
+</div>
+</div>
+<!-- CARD 03 -->
+<div class="agenda-dia">
+<h5>03 - Conferência da Planilha do TOTVS</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 03</div>
+<div class="agenda-titulo">Contar total de OMs abertas e encerradas</div>
+<div class="agenda-desc">Mostra quantas Ordens de Manutenção existem no total e a porcentagem de OMs 'Terminada' versus ainda pendentes.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+print("Total de OMs:", len(df))
+print(df["Status O.M"].value_counts())
+print((df["Status O.M"].value_counts(normalize=True) * 100).round(2))
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong>xxx OMs (100% 'Terminada' nesse arquivo). Mostra rapidamente como está o encerramento da carteira no sistema..</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+<!-- CARD 04 -->
+<div class="agenda-dia">
+<h5>04 - CONFERÊNCIA DA PLANILHA TOTVS</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 04</div>
+<div class="agenda-titulo">Achar OMs fechadas sem horas apontadas (HH = 0)</div>
+<div class="agenda-desc">Lista o número da 'O.M' das ordens que foram encerradas sem apontamento de HH Real ou criadas sem HH Previsto.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+sem_hh_real = df[df["HXH Total Real"] == 0][["O.M", "Desc. Manutenção", "Desc. Tipo Manut.", "Dt Manut."]]
+sem_hh_prev = df[df["HXH Total Prev."] == 0][["O.M", "Desc. Manutenção", "Desc. Tipo Manut.", "Dt Manut."]]
+
+print(f"HH Real = 0: {len(sem_hh_real)} OMs | HH Prev = 0: {len(sem_hh_prev)} OMs")
+print(sem_hh_real.to_string(index=False))
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong>641 OMs e 18 colunas.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+<!-- CARD 05 -->
+<div class="agenda-dia">
+<h5>05 - CONFERÊNCIA DA PLANILHA TOTVS</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 05</div>
+<div class="agenda-titulo">Contar quantos dias tiveram manutenção no mês.</div>
+<div class="agenda-desc">Conta quantos dias diferentes tiveram serviço programado ou executado na planilha exportada.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+df["Dt Manut."] = pd.to_datetime(df["Dt Manut."], errors="coerce")
+
+print("Dias distintos com manutenção:", df["Dt Manut."].dt.date.nunique())
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong>28 dias distintos no mês. Serve para dividir o total de horas e achar a média real de HH por dia trabalhado.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>06 - Consulta Rápida de OMs por Equipamento</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 06</div>
+<div class="agenda-titulo">Buscar OMs de um equipamento (ex.: 'CALHA')</div>
+<div class="agenda-desc">Procura qualquer palavra na descrição do serviço e traz o número da 'O.M' na frente junto com datas e horas.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+palavra = "CALHA"
+filtro = df[df["Desc. Manutenção"].str.contains(palavra, case=False, na=False)]
+resultado = filtro[["O.M", "Desc. Manutenção", "Desc. Tipo Manut.", "HXH Total Prev.", "HXH Total Real", "Dt Manut."]]
+
+print(resultado.to_string(index=False))
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong>14 OMs (ex.: O.M 555027, 555067, 555097...). Puxa rápido o histórico de qualquer equipamento da laminação.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>07 - Consulta Rápida de OMs por Equipamento</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 07</div>
+<div class="agenda-titulo">Buscar por dois nomes parecidos ('CALHA' ou 'TOMBADORA')</div>
+<div class="agenda-desc">Busca variações de nome do mesmo conjunto usando '|' (OU), mostra o número da OM e já salva um Excel no seu PC.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+termos = "CALHA|TOMBADORA"
+busca_ou = df[df["Desc. Manutenção"].str.contains(termos, case=False, na=False)][
+    ["O.M", "Desc. Manutenção", "Status O.M", "HXH Total Real", "Dt Manut."]
+]
+
+print(busca_ou.to_string(index=False))
+busca_ou.to_excel("Resultado_Busca.xlsx", index=False)
+print("\nExcel gerado com sucesso!")
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong>Garante que nenhuma OM do conjunto fique de fora por diferença de escrita e já gera o arquivo Excel pronto para envio.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>08 - Consulta Rápida de OMs por Equipamento</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 08</div>
+<div class="agenda-titulo">Buscar Equipamento + Serviço específico ('CALHA' e 'TROCAR')</div>
+<div class="agenda-desc">Filtra apenas as ordens que tenham as duas palavras ao mesmo tempo (ex.: equipamento + ação de troca) e salva em Excel.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+busca_e = df[
+    df["Desc. Manutenção"].str.contains("CALHA", case=False, na=False) &
+    df["Desc. Manutenção"].str.contains("TROCAR", case=False, na=False)
+][["O.M", "Desc. Manutenção", "HXH Total Prev.", "HXH Total Real", "Dt Manut."]]
+
+print(busca_e.to_string(index=False))
+busca_e.to_excel("Resultado_CALHA_TROCAR.xlsx", index=False)
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong>Isola na hora quantas vezes houve troca de componente (rolo, eixo, mancal, cilindro) naquele equipamento.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>09 - Consulta Rápida de OMs por Equipamento</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 09</div>
+<div class="agenda-titulo">Listar só os números das OMs + soma de horas</div>
+<div class="agenda-desc">Mostra a lista limpa com os números das OMs encontradas, soma o HH Previsto/Real daquele conjunto e salva em Excel.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+eq = df[df["Desc. Manutenção"].str.contains("CALHA", case=False, na=False)]
+lista_oms = eq["O.M"].tolist()
+
+print("Números de O.M encontrados:", lista_oms)
+print(f"Total: {len(eq)} OMs | HH Prev: {eq['HXH Total Prev.'].sum():.2f}h | HH Real: {eq['HXH Total Real'].sum():.2f}h")
+eq.to_excel("Resultado_Busca.xlsx", index=False)
+
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong>14 OMs | HH Prev: 19.50h | HH Real: 18.25h. Bom para copiar os números das OMs em e-mails ou atas de parada.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>10 - Controle de HH e Cumprimento da Programação</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 10</div>
+<div class="agenda-titulo">Somar total de HH Previsto x HH Realizado</div>
+<div class="agenda-desc">Compara o total de horas que o planejamento estimou contra o total de horas realmente apontadas pela execução.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+hh_prev = df["HXH Total Prev."].sum()
+hh_real = df["HXH Total Real"].sum()
+
+print(f"HH Previsto: {hh_prev:.2f} h | HH Realizado: {hh_real:.2f} h")
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> HH Previsto: 946.60 h | HH Realizado: 1268.88 h. Mostra se a equipe gastou mais ou menos horas que o programado.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>11 - Controle de HH e Cumprimento da Programação</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 11</div>
+<div class="agenda-titulo">Calcular Eficiência e Cumprimento de HH (%)</div>
+<div class="agenda-desc">Calcula o acerto dos tempos estimados (Eficiência = Prev/Real) e a taxa de absorção de horas (Cumprimento = Real/Prev).</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+hh_prev = df["HXH Total Prev."].sum()
+hh_real = df["HXH Total Real"].sum()
+eficiencia = (hh_prev / hh_real) * 100
+cumprimento = (hh_real / hh_prev) * 100
+
+print(f"Eficiência: {eficiencia:.2f}% | Cumprimento: {cumprimento:.2f}%")
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Eficiência: 74.60% | Cumprimento: 134.05%. Indica se os tempos padrão cadastrados nos planos estão realistas.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>12 - Controle de HH e Cumprimento da Programação</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 12</div>
+<div class="agenda-titulo">Medir cumprimento da programação na data certa (%)</div>
+<div class="agenda-desc">Compara a data programada ('Dt Manut.') com o início real ('Primeiro Reporte') para ver quantas OMs começaram no prazo.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+validas = df.dropna(subset=["Dt Manut.", "Primeiro Reporte"]).copy()
+validas["Atraso_Inicio_Dias"] = (pd.to_datetime(validas["Primeiro Reporte"]) - pd.to_datetime(validas["Dt Manut."])).dt.days
+no_prazo = (validas["Atraso_Inicio_Dias"] &lt;= 0).sum()
+atrasadas = (validas["Atraso_Inicio_Dias"] &gt; 0).sum()
+aderencia_prazo = (no_prazo / len(validas)) * 100
+
+print(f"No prazo: {no_prazo} ({aderencia_prazo:.1f}%) | Iniciadas com atraso: {atrasadas}")
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> No prazo: 479 (79.0%) | Iniciadas com atraso: 127. Indicador principal para cobrar na reunião semanal de PCM.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>13 - Controle de HH e Cumprimento da Programação</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 13</div>
+<div class="agenda-titulo">Identificar OMs que estouraram o HH previsto (&gt; 2x)</div>
+<div class="agenda-desc">Calcula a diferença de horas em cada OM e lista quais serviços passaram do previsto ou gastaram mais que o dobro.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+df["Desvio HH"] = df["HXH Total Real"] - df["HXH Total Prev."]
+estouro = df[df["HXH Total Real"] &gt; df["HXH Total Prev."]][["O.M", "Desc. Manutenção", "HXH Total Prev.", "HXH Total Real", "Desvio HH"]]
+criticas = df[df["HXH Total Real"] &gt; (df["HXH Total Prev."] * 2)][["O.M", "Desc. Manutenção", "HXH Total Prev.", "HXH Total Real"]]
+
+print("\n=== O.M. COM ESTOURO DE HH ===")
+print(estouro.to_string(index=False))
+print("\n=== O.M. CRÍTICAS (&gt; 2x PREVISTO) ===")
+print(criticas.to_string(index=False))
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Aponta exatamente quais OMs precisam de ajuste de tempo padrão no plano ou investigação de dificuldade na execução.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>14 - Controle de HH e Cumprimento da Programação</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 14</div>
+<div class="agenda-titulo">Listar as 20 OMs com maior estouro e maior gasto de HH</div>
+<div class="agenda-desc">Mostra o ranking das 20 ordens com maior desvio positivo de horas e as 20 que mais consumiram HH absoluto.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+df["Desvio HH"] = df["HXH Total Real"] - df["HXH Total Prev."]
+maiores_desvios = df.sort_values("Desvio HH", ascending=False)[["O.M", "Desc. Manutenção", "HXH Total Prev.", "HXH Total Real", "Desvio HH"]].head(20)
+maiores_hh = df.nlargest(20, "HXH Total Real")[["O.M", "Desc. Manutenção", "HXH Total Real"]]
+
+print("\n=== 20 MAIORES DESVIOS DE HH ===")
+print(maiores_desvios.to_string(index=False))
+print("\n=== 20 O.M. COM MAIOR HH REALIZADO ===")
+print(maiores_hh.to_string(index=False))
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Foca a análise nos 20 principais ofensores de mão de obra para discutir na reunião semanal.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>15 - Controle de HH e Cumprimento da Programação</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 15</div>
+<div class="agenda-titulo">Ver média diária, dia de pico (parada) e menor gasto de HH</div>
+<div class="agenda-desc">Soma o HH realizado por dia programado e aponta a média diária, o dia de maior carga e o dia mais tranquilo.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+df["Dt Manut."] = pd.to_datetime(df["Dt Manut."], errors="coerce")
+
+hh_dia = df.groupby("Dt Manut.")["HXH Total Real"].sum()
+print(f"Média diária: {hh_dia.mean():.2f} h")
+print("Dia de pico:", hh_dia.idxmax().strftime("%d/%m/%Y"), f"({hh_dia.max():.2f} h)")
+print("Dia de menor consumo:", hh_dia.idxmin().strftime("%d/%m/%Y"), f"({hh_dia.min():.2f} h)")
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Ajuda a equilibrar a distribuição de serviços entre os dias da semana e dimensionar o efetivo nas paradas.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>16 - Backlog e Carteira Pendente</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 16</div>
+<div class="agenda-titulo">Calcular Backlog em aberto (Quantidade de OMs e HH)</div>
+<div class="agenda-desc">Filtra todas as OMs que ainda não foram encerradas ('Status O.M' != 'Terminada') e soma o total de horas pendentes.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+abertas = df[df["Status O.M"] != "Terminada"]
+backlog_qtd = len(abertas)
+backlog_hh = abertas["HXH Total Prev."].sum()
+
+print(f"Backlog em Aberto: {backlog_qtd} OMs | {backlog_hh:.2f} HH Previstos")
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Nota: Se todas as OMs da planilha já estiverem 'Terminada', o backlog será 0. É o número direto para passar ao coordenador.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>17 - Backlog e Carteira Pendente</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 17</div>
+<div class="agenda-titulo">Calcular quantas semanas de Backlog a equipe tem</div>
+<div class="agenda-desc">Divide as horas pendentes do backlog pela capacidade semanal disponível da equipe para saber quantas semanas de fila existem.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+backlog_hh = df[df["Status O.M"] != "Terminada"]["HXH Total Prev."].sum()
+capacidade_semanal_hh = 200.0  # ajuste conforme o efetivo real da sua equipe
+semanas_backlog = backlog_hh / capacidade_semanal_hh
+
+print(f"Backlog: {backlog_hh:.2f} h -&gt; {semanas_backlog:.2f} semanas de carga")
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Mostra se a carteira pendente está sob controle ou acumulando acima da capacidade de atendimento da oficina.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+<div class="agenda-dia">
+<h5>18 - Backlog e Carteira Pendente</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 18</div>
+<div class="agenda-titulo">Filtrar Backlog só de serviços maiores (sem rotas diárias)</div>
+<div class="agenda-desc">Separa apenas OMs maiores (>= 4h) e tira inspeções/lubrificações rotineiras para não poluir o backlog real.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+backlog_maior = df[(df["Status O.M"] != "Terminada") &amp; (df["HXH Total Prev."] &gt;= 4.0)]
+rotinas = ["INSPECAO", "LUBRIFICACAO", "MANUTENCAO PREVENTIVA"]
+carteira_nao_rotina = df[~df["Desc. Tipo Manut."].isin(rotinas)]
+
+print(f"Backlog &gt;= 4h: {len(backlog_maior)} OMs | Não rotineiras na base: {len(carteira_nao_rotina)} OMs")
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Mantém o acompanhamento de backlog focado nos serviços maiores e corretivas programadas que exigem parada.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>19 - Backlog e Carteira Pendente</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 19</div>
+<div class="agenda-titulo">Listar as 15 OMs mais atrasadas (Dias de atraso no início)</div>
+<div class="agenda-desc">Mostra as 15 ordens com maior diferença em dias entre a data programada ('Dt Manut.') e o 'Primeiro Reporte'.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+atraso_df = df.dropna(subset=["Dt Manut.", "Primeiro Reporte"]).copy()
+atraso_df["Dias_Atraso"] = (pd.to_datetime(atraso_df["Primeiro Reporte"]) - pd.to_datetime(atraso_df["Dt Manut."])).dt.days
+resultado = atraso_df[atraso_df["Dias_Atraso"] &gt; 0][
+    ["O.M", "Desc. Manutenção", "Plano", "Dt Manut.", "Primeiro Reporte", "Dias_Atraso"]
+].sort_values("Dias_Atraso", ascending=False).head(15)
+
+print("\n=== 15 O.M. COM MAIOR DIFERENÇA ENTRE DATAS ===")
+print(resultado.to_string(index=False))
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Identifica ordens represadas pelo número da OM para cobrar pendência de material, liberação ou reprogramação.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>20 - Planos Preventivos, Equipes e Planejadores</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 20</div>
+<div class="agenda-titulo">Analisar horas e desvios por Plano de Manutenção</div>
+<div class="agenda-desc">Agrupa quantidade de OMs, HH Previsto, HH Real e desvio por código de plano (ex.: MMLI, LIMP087).</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+resumo_plano = df.groupby("Plano").agg(
+    Qtd_OMs=("O.M", "count"),
+    HH_Prev=("HXH Total Prev.", "sum"),
+    HH_Real=("HXH Total Real", "sum")
+).sort_values("HH_Real", ascending=False)
+resumo_plano["Desvio"] = resumo_plano["HH_Real"] - resumo_plano["HH_Prev"]
+
+print("\n=== RESUMO DE HH POR PLANO ===")
+print(resumo_plano.head(15).to_string())
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> MMLI lidera com 134 OMs, seguido pelos planos LIMP. Mostra quais planos precisam de revisão de tempo.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>21 - Planos Preventivos, Equipes e Planejadores</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 21</div>
+<div class="agenda-titulo">Separar HH de Manutenção Direta vs. Preparação/Apoio</div>
+<div class="agenda-desc">Calcula o percentual de horas gastas em Preparação de Serviços, Lubrificação e Inspeção frente à execução direta.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+resumo = df.groupby("Desc. Tipo Manut.").agg(
+    Qtd_OM=("O.M", "count"),
+    HH_Real=("HXH Total Real", "sum"),
+    HH_Medio=("HXH Total Real", "mean")
+)
+resumo["% HH"] = (resumo["HH_Real"] / resumo["HH_Real"].sum()) * 100
+resumo = resumo.sort_values("HH_Real", ascending=False)
+
+print("\n=== ANÁLISE POR TIPO DE MANUTENÇÃO ===")
+print(resumo.round(2).to_string())
+print(f"\nTotal O.M.: {df['O.M'].count()} | HH Realizado: {df['HXH Total Real'].sum():.2f} h")
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Preparação de Serviços consome 561,65 h (44,3% do HH total). Mostra quanto tempo vai para apoio vs. linha.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>22 - Planos Preventivos, Equipes e Planejadores</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 22</div>
+<div class="agenda-titulo">Comparar carga de OMs e HH por Planejador e Equipe</div>
+<div class="agenda-desc">Mostra quantas OMs, total de HH apontado e média de horas por ordem para cada planejador e especialidade (MEC, ELE).</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+resumo_planejador = df.groupby("Desc. Planejador")["HXH Total Real"].agg(Qtd="count", Total_HH="sum", Media_HH="mean")
+resumo_equipe = df.groupby("Equipe")["HXH Total Real"].agg(Qtd="count", Total_HH="sum", Media_HH="mean")
+
+print("\n=== ANÁLISE POR PLANEJADOR ===")
+print(resumo_planejador.round(2).to_string())
+print("\n=== ANÁLISE POR EQUIPE ===")
+print(resumo_equipe.round(2).to_string())
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Ajuda a balancear a distribuição de carteiras entre planejadores e ver sobrecarga entre mecânica e elétrica.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>23 - Planos Preventivos, Equipes e Planejadores</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 23</div>
+<div class="agenda-titulo">Listar os 20 serviços que mais se repetem na usina</div>
+<div class="agenda-desc">Conta quantas vezes cada descrição de serviço aparece no período e mostra o ranking dos 20 mais frequentes.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+ranking = df["Desc. Manutenção"].value_counts().head(20)
+print("\n=== TOP 20 MANUTENÇÕES MAIS FREQUENTES ===")
+print(ranking.to_string())
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Identifica serviços repetitivos crônicos para propor melhoria de engenharia ou ajuste no plano preventivo.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>24 - Indicadores de Falha (MTTR, MTBF e Paradas)</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 24</div>
+<div class="agenda-titulo">Calcular MTTR pelo intervalo de reporte (Primeiro x Último)</div>
+<div class="agenda-desc">Calcula o tempo médio em horas entre o primeiro e o último reporte registrado na ordem de manutenção.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+rep = df.dropna(subset=["Primeiro Reporte", "Ultimo Reporte"]).copy()
+rep["Duracao_Reporte_h"] = (pd.to_datetime(rep["Ultimo Reporte"]) - pd.to_datetime(rep["Primeiro Reporte"])).dt.total_seconds() / 3600
+mttr_geral = rep["Duracao_Reporte_h"].mean()
+mttr_apenas_gt0 = rep[rep["Duracao_Reporte_h"] &gt; 0]["Duracao_Reporte_h"].mean()
+
+print(f"MTTR (todas com reporte): {mttr_geral:.2f} h | MTTR (&gt; 0h): {mttr_apenas_gt0:.2f} h")
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> MTTR geral: 2,18 h | Média das 16 OMs &gt; 0h: 82,50 h. Observação: OMs iniciadas e fechadas no mesmo dia dão 0h.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>25 - Indicadores de Falha (MTTR, MTBF e Paradas)</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 25</div>
+<div class="agenda-titulo">Calcular média de HH em Corretivas e Máquina Parada</div>
+<div class="agenda-desc">Calcula a média de Homem-Hora gasto nas ordens corretivas e nos serviços feitos com equipamento parado.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+corret = df[df["Desc. Tipo Manut."].str.contains("CORRET", case=False, na=False)]
+parado = df[df["Intervenção"] == "PARADO"]
+
+print(f"Média HH Corretivas: {corret['HXH Total Real'].mean():.2f} HH")
+print(f"Média HH Eq. Parado: {parado['HXH Total Real'].mean():.2f} HH")
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Ajuda a estimar o esforço médio de reparo quando o sistema registra apenas a data sem hora exata de início/fim.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>26 - Indicadores de Falha (MTTR, MTBF e Paradas)</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 26</div>
+<div class="agenda-titulo">Calcular MTBF — Tempo Médio Entre Falhas (Geral e por Setor)</div>
+<div class="agenda-desc">Divide as horas de operação do mês pela quantidade de corretivas (no geral ou filtrando um conjunto específico).</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+horas_operacao = 720.0
+falhas = df[df["Desc. Tipo Manut."].str.contains("CORRET", case=False, na=False)]
+mtbf_geral = horas_operacao / len(falhas)
+print(f"Falhas (Corretivas): {len(falhas)} | MTBF Geral: {mtbf_geral:.2f} h")
+
+falhas_eq = falhas[falhas["Desc. Manutenção"].str.contains("BASCULANTE", case=False, na=False)]
+if len(falhas_eq) &gt; 0:
+    print(f"MTBF BASCULANTE: {horas_operacao / len(falhas_eq):.2f} h")
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Permite acompanhar a confiabilidade dos equipamentos da laminação (troque 'BASCULANTE' pelo equipamento desejado).</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>27 - Indicadores de Falha (MTTR, MTBF e Paradas)</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 27</div>
+<div class="agenda-titulo">Calcular Disponibilidade Física e Operacional (%)</div>
+<div class="agenda-desc">Calcula a Disponibilidade Física via MTBF/(MTBF+MTTR) e a Disponibilidade Operacional descontando horas paradas.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+mtbf = 120.0
+mttr = 3.5
+disp_fisica = (mtbf / (mtbf + mttr)) * 100
+
+horas_totais = 720.0
+horas_paradas = df[df["Intervenção"] == "PARADO"]["HXH Total Real"].sum()
+disp_operacional = ((horas_totais - horas_paradas) / horas_totais) * 100
+
+print(f"Disponibilidade Física: {disp_fisica:.2f}% | Disp. Operacional: {disp_operacional:.2f}%")
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Use os tempos oficiais de parada de linha/operação para reportar disponibilidade gerencial sem distorção.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>28 - Indicadores de Falha (MTTR, MTBF e Paradas)</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 28</div>
+<div class="agenda-titulo">Comparar serviços com Máquina Parada vs. Em Funcionamento</div>
+<div class="agenda-desc">Mostra a quantidade e o percentual de OMs e HH realizados com equipamento parado, operando ou em preventiva.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+resumo = df.groupby("Intervenção").agg(Qtd_OMs=("O.M", "count"), HH_Real=("HXH Total Real", "sum"))
+resumo["% OMs"] = (resumo["Qtd_OMs"] / resumo["Qtd_OMs"].sum()) * 100
+resumo["% HH"] = (resumo["HH_Real"] / resumo["HH_Real"].sum()) * 100
+resumo = resumo.sort_values("HH_Real", ascending=False)
+
+print("\n=== INTERVENÇÕES: EQUIPAMENTO PARADO X FUNCIONANDO ===")
+print(resumo.round(2).to_string())
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> PARADO: 448 OMs (69,89%) | EM FUNCIONAMENTO: 169 OMs. Ajuda a puxar serviços para fazer com linha rodando.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>29 - Resumo Gerencial e Fechamento Semanal</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 29</div>
+<div class="agenda-titulo">Tabela completa por Tipo de Manutenção (% OMs e % HH)</div>
+<div class="agenda-desc">Reúne em uma tabela só a quantidade de OMs, percentual e total de HH por tipo (Preventiva, Corretiva, Lubrificação, etc.).</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+resumo_tipo = df.groupby("Desc. Tipo Manut.").agg(
+    Qtd_OMs=("O.M", "count"),
+    HH_Prev=("HXH Total Prev.", "sum"),
+    HH_Real=("HXH Total Real", "sum")
+)
+resumo_tipo["%_OMs"] = (resumo_tipo["Qtd_OMs"] / len(df)) * 100
+resumo_tipo["%_HH"] = (resumo_tipo["HH_Real"] / df["HXH Total Real"].sum()) * 100
+
+print(resumo_tipo.sort_values("HH_Real", ascending=False).round(2).to_string())
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Preventiva: 256 OMs (39,9%) | Corretiva Plan.: 134 OMs (20,9%). Evita confundir % de OMs com % de horas.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>30 - Resumo Gerencial e Fechamento Semanal</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 30</div>
+<div class="agenda-titulo">Ver proporção de Preventiva, Corretiva, Preditiva, Lubrif. e Insp.</div>
+<div class="agenda-desc">Lista em 5 linhas diretas a quantidade de ordens, percentual e HH realizado de cada tipo de estratégia.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+for termo in ["PREVENT", "CORRET", "PREDIT", "LUBRIF", "INSPEC"]:
+    sub = df[df["Desc. Tipo Manut."].str.contains(termo, case=False, na=False)]
+    print(f"{termo:&lt;8}: {len(sub):&gt;3} OMs ({len(sub)/len(df)*100:&gt;5.2f}%) | HH Real: {sub['HXH Total Real'].sum():&gt;6.2f} h")
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Mostra de forma rápida o equilíbrio entre manutenção preventiva/preditiva e manutenção corretiva.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>31 - Resumo Gerencial e Fechamento Semanal</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 31</div>
+<div class="agenda-titulo">Gerar Boletim Executivo pronto para mandar ao Coordenador</div>
+<div class="agenda-desc">Imprime na tela um resumo fechado com Total de OMs, HH Previsto, HH Real, Eficiência, Backlog e % Máquina Parada.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+hh_prev = df["HXH Total Prev."].sum()
+hh_real = df["HXH Total Real"].sum()
+efic = (hh_prev / hh_real) * 100
+backlog_hh = df[df["Status O.M"] != "Terminada"]["HXH Total Prev."].sum()
+
+print(f"""
+================ BOLETIM EXECUTIVO PCM ================
+Total de OMs:          {len(df)}
+HH Previsto Total:     {hh_prev:.2f} h
+HH Realizado Total:    {hh_real:.2f} h
+Eficiência Planej.:    {efic:.2f}%
+Backlog em Aberto:     {backlog_hh:.2f} h
+OMs Eq. Parado:        {(df["Intervenção"] == "PARADO").sum()} ({(df["Intervenção"] == "PARADO").mean()*100:.1f}%)
+=======================================================""")
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Padroniza o fechamento diário/semanal do PCM em segundos; basta copiar e colar no e-mail ou mensagem.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>32 - Gráficos para Apresentação e Reunião</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 32</div>
+<div class="agenda-titulo">Gráfico de barras horizontais: HH Real por Tipo de Manutenção</div>
+<div class="agenda-desc">Cria um gráfico de barras deitadas mostrando onde foram gastas as horas por tipo de manutenção sem cortar os nomes.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+import matplotlib.pyplot as plt
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+dados = df.groupby("Desc. Tipo Manut.")["HXH Total Real"].sum().sort_values()
+dados.plot(kind="barh", color="#1A365D")
+plt.title("Consumo de HH Real por Tipo de Manutenção")
+plt.xlabel("Horas Realizadas (HH)")
+plt.tight_layout()
+plt.show()
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Gráfico limpo para colocar na apresentação semanal ou mensal de resultados do PCM.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+<div class="agenda-dia">
+<h5>33 - Gráficos para Apresentação e Reunião</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 33</div>
+<div class="agenda-titulo">Gráfico de horas gastas por Dia da Semana (Segunda a Domingo)</div>
+<div class="agenda-desc">Mostra em gráfico de colunas em quais dias da semana a equipe apontou mais horas (ex.: dia de parada programada).</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+import matplotlib.pyplot as plt
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+df["Dt Manut."] = pd.to_datetime(df["Dt Manut."], errors="coerce")
+traducao = {"Monday":"Segunda-feira","Tuesday":"Terça-feira","Wednesday":"Quarta-feira","Thursday":"Quinta-feira","Friday":"Sexta-feira","Saturday":"Sábado","Sunday":"Domingo"}
+df["Dia_Semana"] = df["Dt Manut."].dt.day_name().map(traducao)
+ordem_dias = ["Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado","Domingo"]
+
+carga_sem = df.groupby("Dia_Semana")["HXH Total Real"].sum().reindex(ordem_dias)
+carga_sem.plot(kind="bar", color="#2B6CB0")
+plt.title("Consumo de HH Real por Dia da Semana")
+plt.ylabel("HH Realizado")
+plt.xticks(rotation=45)
+plt.tight_layout()
+plt.show()
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Visualiza a concentração de horas no dia da parada da laminação e ajuda a nivelar a programação.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>34 - Gráficos para Apresentação e Reunião</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 34</div>
+<div class="agenda-titulo">Gráfico de duração das OMs + Curva ABC (80/20) de horas</div>
+<div class="agenda-desc">Mostra o histograma de duração das OMs e lista os serviços que concentram a maior parte das horas (Pareto).</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+import matplotlib.pyplot as plt
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+df["HXH Total Real"].plot(kind="hist", bins=20, color="#3182CE", edgecolor="white")
+plt.title("Distribuição de Duração das OMs (HH Real)")
+plt.xlabel("HH Realizado")
+plt.tight_layout()
+plt.show()
+
+abc = df.groupby("Desc. Manutenção")["HXH Total Real"].sum().sort_values(ascending=False)
+abc_perc = (abc.cumsum() / abc.sum()) * 100
+print(abc_perc.head(15))
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Identifica os 20% de serviços que consomem 80% das horas da equipe para atacar na engenharia/planejamento.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>35 - Salvar Excel e Enviar Resultados Pronto</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 35</div>
+<div class="agenda-titulo">Salvar resultado de uma busca direto em Excel (.xlsx) no PC</div>
+<div class="agenda-desc">Gera um arquivo Excel limpo (sem coluna de índice 0, 1, 2...) só com as colunas úteis para mandar por e-mail ou Teams.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+palavra = "CALHA"
+colunas_envio = ["O.M", "Desc. Manutenção", "Desc. Tipo Manut.", "HXH Total Prev.", "HXH Total Real", "Status O.M", "Dt Manut."]
+filtro = df[df["Desc. Manutenção"].str.contains(palavra, case=False, na=False)][colunas_envio]
+
+filtro.to_excel(f"Relatorio_{palavra}.xlsx", index=False)
+print(f"Arquivo Relatorio_{palavra}.xlsx gerado com {len(filtro)} OMs!")
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Evita mandar print de tela do VS Code; quem recebe abre direto no Excel com colunas organizadas e número da O.M.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>36 - Salvar Excel e Enviar Resultados Pronto</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 36</div>
+<div class="agenda-titulo">Copiar tabela direto para colar (Ctrl+V) no WhatsApp/E-mail</div>
+<div class="agenda-desc">Copia o resumo direto para a área de transferência do Windows; depois de rodar, é só apertar Ctrl+V onde quiser colar.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+resumo_envio = df.groupby("Desc. Tipo Manut.").agg(
+    Qtd_OMs=("O.M", "count"),
+    HH_Prev=("HXH Total Prev.", "sum"),
+    HH_Real=("HXH Total Real", "sum")
+).reset_index()
+
+resumo_envio.to_clipboard(index=False)
+print("Tabela copiada! Basta dar Ctrl+V no e-mail, chat ou planilha.")
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Jeito mais rápido de responder o coordenador no Teams ou WhatsApp sem precisar salvar arquivo.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>37 - Salvar Excel e Enviar Resultados Pronto</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 37</div>
+<div class="agenda-titulo">Gerar Excel de fechamento com várias abas (Por Tipo e Plano)</div>
+<div class="agenda-desc">Cria um único arquivo Excel chamado 'Fechamento_PCM.xlsx' com abas separadas por Tipo de Manutenção e por Plano.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+resumo_tipo = df.groupby("Desc. Tipo Manut.")["HXH Total Real"].agg(Qtd_OMs="count", HH_Real="sum").reset_index()
+resumo_plano = df.groupby("Plano")["HXH Total Real"].agg(Qtd_OMs="count", HH_Real="sum").reset_index()
+
+with pd.ExcelWriter("Fechamento_PCM.xlsx", engine="openpyxl") as writer:
+    resumo_tipo.to_excel(writer, sheet_name="Por_Tipo", index=False)
+    resumo_plano.to_excel(writer, sheet_name="Por_Plano", index=False)
+
+print("Fechamento_PCM.xlsx salvo com múltiplas abas!")
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Entrega um fechamento completo e organizado para a liderança sem que ninguém precise mexer no código.</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<div class="agenda-dia">
+<h5>38 - Salvar Excel e Enviar Resultados Pronto</h5>
+<div class="agenda-item">
+<div class="agenda-hora">Código 38</div>
+<div class="agenda-titulo">Salvar gráfico como imagem (PNG) para colar em relatório</div>
+<div class="agenda-desc">Salva o gráfico como arquivo de imagem 'HH_por_Tipo.png' em alta qualidade na pasta do seu script antes de abrir na tela.</div>
+<pre class="codigo-python">
+import pandas as pd
+import sys
+import matplotlib.pyplot as plt
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+arquivo = "Pasta2.xlsx"
+df = pd.read_excel(arquivo, sheet_name="HH")
+
+dados = df.groupby("Desc. Tipo Manut.")["HXH Total Real"].sum().sort_values()
+dados.plot(kind="barh", color="#1A365D")
+plt.title("Consumo de HH Real por Tipo de Manutenção")
+plt.xlabel("Horas Realizadas (HH)")
+plt.tight_layout()
+
+plt.savefig("HH_por_Tipo.png", dpi=300)
+plt.show()
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> Gera a imagem nítida pronta para inserir no PowerPoint ou anexar no e-mail do relatório semanal.</div>
+</div>
+</div>
+</div>
+</div>
+<!-- ----------------------------------------------------------------------------- -->
+
+<!-- Página Documentação -->
+<div id="page-documentacao" class="page">
+    <div class="documentacao-card">
+<h3><i class="fas fa-book-open"></i> Documentação PCM 4.0</h3>
+<p>O <strong>PCM (Planejamento e Controle de Manutenção)</strong> é a gestão estratégica das atividades de manutenção industrial. O <strong>PCM 4.0</strong> integra tecnologias digitais (IoT, Big Data, Cloud Computing) para otimizar a confiabilidade e disponibilidade dos ativos.</p>
+<h4><i class="fas fa-chart-line"></i> Indicadores de Confiabilidade</h4>
+
+<div class="metrica-item">
+<strong>MTBF (Mean Time Between Failures)</strong>
+<p><strong>Tempo Médio Entre Falhas</strong> – Indica a confiabilidade do equipamento. Quanto maior, melhor.</p>
+<div class="formula">Fórmula: MTBF = Tempo Total de Operação / Número de Paradas</div>
+<small>Unidade: minutos (min)</small>
+</div>
+
+<div class="metrica-item">
+<strong>MTTR (Mean Time To Repair)</strong>
+<p><strong>Tempo Médio de Reparo</strong> – Mede a eficiência da equipe de manutenção. Quanto menor, melhor.</p>
+<div class="formula">Fórmula: MTTR = Tempo Total de Reparo / Número de Paradas</div>
+<small>Unidade: minutos (min)</small>
+</div>
+
+<div class="metrica-item">
+<strong>Confiabilidade (%)</strong>
+<p>Probabilidade do equipamento operar sem falhas durante um determinado período (t).</p>
+<div class="formula">Fórmula: R(t) = e^(-t/MTBF) × 100</div>
+<small>Unidade: porcentagem (%)</small>
+</div>
+
+<div class="metrica-item">
+<strong>Disponibilidade (%)</strong>
+<p>Tempo que o equipamento está apto para produção. Meta recomendada: > 85%.</p>
+<div class="formula">Fórmula: D = MTBF / (MTBF + MTTR) × 100</div>
+<small>Unidade: porcentagem (%)</small>
+</div>
+
+<h4><i class="fas fa-coins"></i> Indicadores de Custo e Eficiência</h4>
+
+<div class="metrica-item">
+<strong>CPMV (Custo de Manutenção sobre Valor do Ativo)</strong>
+<p>Indica o quanto se gasta de manutenção em relação ao valor do equipamento.</p>
+<div class="formula">Fórmula: CPMV = (Custo Manutenção / Valor Ativo) × 100</div>
+<small>Unidade: porcentagem (%)</small>
+</div>
+
+<div class="metrica-item">
+<strong>FMP (Fator de Manutenção Preventiva)</strong>
+<p>Percentual de manutenções preventivas realizadas em relação ao programado.</p>
+<div class="formula">Fórmula: FMP = (Preventivas Realizadas / Preventivas Programadas) × 100</div>
+<small>Unidade: porcentagem (%)</small>
+</div>
+
+<div class="metrica-item">
+<strong>Cumprimento da Programação (%)</strong>
+<p>Mede a execução das horas de serviço planejadas.</p>
+<div class="formula">Fórmula: Cumprimento = (HH Executadas / HH Planejadas) × 100</div>
+<small>Unidade: porcentagem (%)</small>
+</div>
+
+<h4><i class="fas fa-hourglass-half"></i> Indicadores de Backlog</h4>
+
+<div class="metrica-item">
+<strong>Backlog (semanas)</strong>
+<p>Indica quantas semanas de trabalho estão pendentes. Ideal: entre 2 e 4 semanas.</p>
+<div class="formula">Fórmula: Backlog = Carga Horária Total / Capacidade Semanal</div>
+<small>Unidade: semanas</small>
+</div>
+
+<div class="metrica-item">
+<strong>Taxa de Atraso (%)</strong>
+<p>Percentual de Ordens de Serviço em atraso.</p>
+<div class="formula">Fórmula: Taxa Atraso = (OS Atrasadas / Total de OS) × 100</div>
+<small>Unidade: porcentagem (%)</small>
+</div>
+
+<h4><i class="fas fa-chart-simple"></i> Como interpretar os gráficos</h4>
+
+<div class="metrica-item">
+<strong>📊 Treemap (Mapa de Árvore)</strong>
+<p>Mostra a hierarquia dos indicadores. O tamanho do bloco é proporcional ao valor da métrica. Cores diferentes representam categorias (Confiabilidade, Eficiência, Custos, Backlog).</p>
+</div>
+
+<div class="metrica-item">
+<strong>🎯 Gauge (Medidor)</strong>
+<p>Exibe a Disponibilidade atual comparada com a meta de 85%. O ponteiro verde indica meta atingida; laranja indica abaixo da meta.</p>
+</div>
+
+<div class="metrica-item">
+<strong>📉 Waterfall (Gráfico de Cascata)</strong>
+<p>Mostra a evolução da Disponibilidade ao longo dos últimos cálculos. Barras verdes = melhoria; barras vermelhas = queda.</p>
+</div>
+
+<h4><i class="fas fa-lightbulb"></i> Dicas de uso</h4>
+<ul style="color: #94a3b8; padding-left: 20px; margin-bottom: 16px;">
+<li>Registre os dados de cada equipamento separadamente</li>
+<li>Use o bloco de anotações para programar serviços pendentes</li>
+<li>Acompanhe a evolução da Disponibilidade no gráfico Waterfall</li>
+<li>Exporte relatórios em PDF para apresentar à gestão</li>
+<li>Meta de Disponibilidade recomendada: acima de 85%</li>
+</ul>
+
+
+<p style="font-size: 0.8rem; color: #64748b; margin-top: 16px; padding-top: 16px; border-top: 1px solid #334155;">
+<i class="fas fa-info-circle"></i> PCM 4.0 Dashboard - Ferramenta de apoio à decisão para manutenção industrial.
+Desenvolvido por Davidson.
+</p>
+</div>
+</div>
+
+
+<!-- Página Configurações -->
+
+<!-- Página Ordens de Manutenção -->
+<div id="page-ordens" class="page">
+  <div class="om-header">
+    <div><span class="om-kicker">CONTROLE DE MANUTENÇÃO</span><h2>Ordens de Manutenção</h2><p>Criação e acompanhamento das ordens pelo PCM.</p></div>
+    <div class="om-actions"><button class="btn btn-outline-light" onclick="exportarOrdensCSV()"><i class="fas fa-file-csv"></i> Exportar CSV</button><button class="btn btn-primary" onclick="novaOrdemManutencao()"><i class="fas fa-plus"></i> Nova ordem</button></div>
+  </div>
+  <div class="om-stats">
+    <div class="om-stat"><span>Ordens abertas</span><strong id="om-total-abertas">0</strong></div>
+    <div class="om-stat"><span>Em execução</span><strong id="om-total-execucao">0</strong></div>
+    <div class="om-stat"><span>Concluídas</span><strong id="om-total-concluidas">0</strong></div>
+    <div class="om-stat"><span>HH previstas em aberto</span><strong id="om-hh-abertas">0,0</strong></div>
+  </div>
+  <div class="form-section">
+    <div class="om-filtros">
+      <input id="om-busca" class="form-control" placeholder="Buscar por OM, equipamento ou descrição..." oninput="renderizarOrdens()">
+      <select id="om-filtro-status" class="form-control" onchange="renderizarOrdens()"><option value="">Todos os status</option><option>Aberta</option><option>Planejada</option><option>Programada</option><option>Em execução</option><option>Concluída</option><option>Encerrada</option><option>Cancelada</option></select>
+      <select id="om-filtro-tipo" class="form-control" onchange="renderizarOrdens()"><option value="">Todos os tipos</option><option>Corretiva</option><option>Preventiva</option><option>Preditiva</option><option>Inspeção</option><option>Melhoria</option><option>Lubrificação</option></select>
+    </div>
+    <div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Ordem</th><th>Equipamento</th><th>Tipo / Prioridade</th><th>Data prevista</th><th>Status</th><th>HH prevista</th><th>Ações</th></tr></thead><tbody id="om-tabela"><tr><td colspan="7" class="text-center text-muted">Nenhuma ordem cadastrada.</td></tr></tbody></table></div>
+  </div>
+  <div id="om-form-area"></div>
+</div>
+
+<div id="page-config" class="page">
+<div class="config-card">
+<h3><i class="fas fa-user-circle"></i> Usuário Atual</h3>
+<p><strong id="config-nome-usuario"></strong></p>
+<hr>
+<h3><i class="fas fa-database"></i> Gerenciamento de Dados</h3>
+<p>Total de registros no histórico: <strong id="total-registros">0</strong></p>
+<button onclick="exportarHistorico()" class="btn btn-primary w-100">Exportar todos os dados</button>
+<button onclick="atualizarInformacoes()" class="btn btn-danger w-100 mt-2">Limpar todo o histórico</button>
+<hr>
+<h3><i class="fas fa-sticky-note"></i> Anotações</h3>
+<p>Total de anotações: <strong id="total-anotacoes">0</strong></p>
+<button onclick="limparTodasAnotacoes()" class="btn btn-danger w-100">Limpar todas as anotações</button>
+</div>
+</div>
+</div>
+</main>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>

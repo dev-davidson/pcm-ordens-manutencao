@@ -1,0 +1,10 @@
+PCM 4.0 — AJUSTE DE ORDENS DE MANUTENÇÃO
+
+1. Extraia a pasta e abra index.html no navegador.
+2. Edite a OM e transcreva nome, chapa, data/hora de início e término, HH realizada e observações do técnico.
+3. Clique em salvar e depois em imprimir para gerar o PDF de arquivo em duas páginas.
+4. O PDF apresenta na página 1 a via de campo e na página 2 os apontamentos transcritos pelo PCM.
+5. Ao alterar o status para Concluída ou Encerrada, o sistema exige técnico, chapa, início, término e HH realizada maior que zero.
+6. O sistema impede horário de término anterior ao início.
+
+Observação: os dados permanecem no armazenamento local do navegador. Faça backup periódico das ordens.

@@ -1,0 +1,1161 @@
+let chartConfiabilidade = null;
+let chartEficiencia = null;
+let chartBacklog = null;
+let usuarioAtual = '';
+let anotacaoEditandoId = null;
+
+
+// Leitura segura: evita que um JSON corrompido interrompa toda a aplicação.
+function lerListaLocalStorage(chave) {
+try {
+const valor = JSON.parse(localStorage.getItem(chave) || '[]');
+return Array.isArray(valor) ? valor : [];
+} catch (erro) {
+console.warn(`Não foi possível ler ${chave}:`, erro);
+return [];
+}
+}
+
+function salvarLocalStorage(chave, valor) {
+try {
+localStorage.setItem(chave, JSON.stringify(valor));
+return true;
+} catch (erro) {
+console.error(`Falha ao salvar ${chave}:`, erro);
+alert('Não foi possível salvar. Exporte uma cópia do histórico e verifique o espaço disponível no navegador.');
+return false;
+}
+}
+
+function registroHistoricoValido(item) {
+return item && typeof item === 'object' &&
+Number.isFinite(Number(item.id)) && typeof item.resultados === 'object' && item.resultados !== null && !Array.isArray(item.resultados) &&
+(item.equipamento === undefined || typeof item.equipamento === 'string') &&
+(item.data === undefined || typeof item.data === 'string');
+}
+
+function textoSeguro(valor) {
+return escapeHtml(String(valor ?? ''));
+}
+
+// ==================== LOGIN ====================
+function fazerLogin() {
+const usuario = document.getElementById('login-usuario').value.trim();
+const senha = document.getElementById('login-senha').value;
+const erroDiv = document.getElementById('login-erro');
+
+if (!usuario) {
+erroDiv.style.display = 'block';
+erroDiv.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Digite seu nome';
+return;
+}
+
+if (senha !== '12345') {
+erroDiv.style.display = 'block';
+erroDiv.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Senha incorreta';
+return;
+}
+
+usuarioAtual = usuario;
+localStorage.setItem('pcm_usuario_atual', usuarioAtual);
+
+const historicoExistente = localStorage.getItem(`historicoMetricas_${usuarioAtual}`);
+const anotacoesExistentes = localStorage.getItem(`pcm_anotacoes_${usuarioAtual}`);
+
+if (!historicoExistente) {
+salvarLocalStorage(`historicoMetricas_${usuarioAtual}`, []);
+}
+if (!anotacoesExistentes) {
+salvarLocalStorage(`pcm_anotacoes_${usuarioAtual}`, []);
+}
+
+document.getElementById('tela-login').style.display = 'none';
+document.getElementById('dashboard-principal').style.display = 'flex';
+
+document.getElementById('nome-usuario-header').innerText = usuarioAtual;
+document.getElementById('config-nome-usuario').innerText = usuarioAtual;
+
+exibirHistorico();
+atualizarDashboard();
+carregarAnotacoes();
+iniciarRelogio();
+iniciarHeaderRelogio();
+}
+
+function sair() {
+if (!confirm('Deseja encerrar sua sessão? Seus históricos e anotações serão preservados neste navegador.')) return;
+usuarioAtual = '';
+localStorage.removeItem('pcm_usuario_atual');
+document.getElementById('tela-login').style.display = 'flex';
+document.getElementById('dashboard-principal').style.display = 'none';
+document.getElementById('login-usuario').value = '';
+document.getElementById('login-senha').value = '';
+document.getElementById('login-erro').style.display = 'none';
+}
+
+function verificarSessao() {
+const usuarioSalvo = localStorage.getItem('pcm_usuario_atual');
+if (usuarioSalvo) {
+usuarioAtual = usuarioSalvo;
+
+if (!localStorage.getItem(`historicoMetricas_${usuarioAtual}`)) {
+salvarLocalStorage(`historicoMetricas_${usuarioAtual}`, []);
+}
+if (!localStorage.getItem(`pcm_anotacoes_${usuarioAtual}`)) {
+salvarLocalStorage(`pcm_anotacoes_${usuarioAtual}`, []);
+}
+
+document.getElementById('tela-login').style.display = 'none';
+document.getElementById('dashboard-principal').style.display = 'flex';
+document.getElementById('nome-usuario-header').innerText = usuarioAtual;
+document.getElementById('config-nome-usuario').innerText = usuarioAtual;
+
+exibirHistorico();
+atualizarDashboard();
+carregarAnotacoes();
+iniciarRelogio();
+iniciarHeaderRelogio();
+}
+}
+
+// ==================== RELÓGIO ====================
+let intervaloRelogio = null;
+let intervaloHeaderRelogio = null;
+function iniciarRelogio() {
+atualizarDataHora();
+if (!intervaloRelogio) intervaloRelogio = setInterval(atualizarDataHora, 1000);
+}
+
+function iniciarHeaderRelogio() {
+atualizarHeaderDataHora();
+if (!intervaloHeaderRelogio) intervaloHeaderRelogio = setInterval(atualizarHeaderDataHora, 1000);
+}
+
+function atualizarDataHora() {
+const agora = new Date();
+const diasSemana = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+const diaSemana = diasSemana[agora.getDay()];
+const dataFormatada = `${diaSemana}, ${agora.toLocaleDateString('pt-BR')}`;
+const horaFormatada = agora.toLocaleTimeString('pt-BR');
+
+const dataElement = document.getElementById('data-atual');
+const horaElement = document.getElementById('hora-atual');
+
+if (dataElement) dataElement.innerHTML = `<i class="fas fa-calendar-day"></i> ${dataFormatada}`;
+if (horaElement) horaElement.innerHTML = `<i class="fas fa-clock"></i> ${horaFormatada}`;
+}
+
+function atualizarHeaderDataHora() {
+const agora = new Date();
+const dataHoraFormatada = agora.toLocaleDateString('pt-BR') + ' ' + agora.toLocaleTimeString('pt-BR');
+const headerElement = document.getElementById('header-data-hora');
+if (headerElement) headerElement.innerHTML = `<i class="fas fa-calendar-alt"></i> ${dataHoraFormatada}`;
+}
+
+// ==================== ANOTAÇÕES ====================
+function carregarAnotacoes() {
+const anotacoes = lerListaLocalStorage(`pcm_anotacoes_${usuarioAtual}`);
+const lista = document.getElementById('anotacoes-list');
+const totalAnotacoes = document.getElementById('total-anotacoes');
+
+if (totalAnotacoes) totalAnotacoes.innerText = anotacoes.length;
+
+if (anotacoes.length === 0) {
+lista.innerHTML = '<div class="text-muted text-center p-4">Nenhuma anotação ainda. Adicione uma acima!</div>';
+return;
+}
+
+lista.innerHTML = anotacoes.map(anotacao => `
+<div class="anotacao-item ${anotacao.concluida ? 'concluida' : ''}" data-id="${anotacao.id}">
+<div class="anotacao-texto">
+${escapeHtml(anotacao.texto)}
+<div class="anotacao-data">
+<i class="fas fa-clock"></i> ${textoSeguro(anotacao.data)} | ${textoSeguro(anotacao.hora)}
+</div>
+</div>
+<div class="anotacao-acoes">
+<button onclick="tacharAnotacao(${anotacao.id})" class="btn-tachar" title="${anotacao.concluida ? 'Desmarcar' : 'Marcar como concluído'}">
+<i class="fas ${anotacao.concluida ? 'fa-undo' : 'fa-check'}"></i> ${anotacao.concluida ? 'Desfazer' : 'Concluir'}
+</button>
+<button data-editar-anotacao="${anotacao.id}" class="btn-alterar" title="Alterar">
+<i class="fas fa-edit"></i> Alterar
+</button>
+<button onclick="excluirAnotacao(${anotacao.id})" class="btn-excluir" title="Excluir">
+<i class="fas fa-trash"></i> Excluir
+</button>
+</div>
+</div>
+`).join('');
+}
+
+function escapeHtml(texto) {
+const div = document.createElement('div');
+div.textContent = texto;
+return div.innerHTML;
+}
+
+function adicionarAnotacao() {
+let texto = document.getElementById('nova-anotacao-texto').value.trim();
+if (!texto) {
+alert('Digite uma anotação antes de adicionar.');
+return;
+}
+
+texto = texto.toUpperCase();
+
+const agora = new Date();
+const anotacao = {
+id: Date.now(),
+texto: texto,
+data: agora.toLocaleDateString('pt-BR'),
+hora: agora.toLocaleTimeString('pt-BR'),
+concluida: false
+};
+
+const anotacoes = lerListaLocalStorage(`pcm_anotacoes_${usuarioAtual}`);
+anotacoes.push(anotacao);
+salvarLocalStorage(`pcm_anotacoes_${usuarioAtual}`, anotacoes);
+
+document.getElementById('nova-anotacao-texto').value = '';
+carregarAnotacoes();
+}
+
+function tacharAnotacao(id) {
+const anotacoes = lerListaLocalStorage(`pcm_anotacoes_${usuarioAtual}`);
+const index = anotacoes.findIndex(a => Number(a.id) === Number(id));
+if (index !== -1) {
+anotacoes[index].concluida = !anotacoes[index].concluida;
+salvarLocalStorage(`pcm_anotacoes_${usuarioAtual}`, anotacoes);
+carregarAnotacoes();
+}
+}
+
+function excluirAnotacao(id) {
+if (confirm('Tem certeza que deseja excluir esta anotação?')) {
+let anotacoes = lerListaLocalStorage(`pcm_anotacoes_${usuarioAtual}`);
+anotacoes = anotacoes.filter(a => Number(a.id) !== Number(id));
+salvarLocalStorage(`pcm_anotacoes_${usuarioAtual}`, anotacoes);
+carregarAnotacoes();
+}
+}
+
+function abrirModalAlterar(id, textoAtual) {
+anotacaoEditandoId = id;
+document.getElementById('modal-alterar-texto').value = textoAtual;
+document.getElementById('modal-alterar').style.display = 'flex';
+}
+
+function fecharModalAlterar() {
+document.getElementById('modal-alterar').style.display = 'none';
+anotacaoEditandoId = null;
+}
+
+function salvarAlteracao() {
+let novoTexto = document.getElementById('modal-alterar-texto').value.trim();
+if (!novoTexto) {
+alert('Digite um texto válido.');
+return;
+}
+
+novoTexto = novoTexto.toUpperCase();
+
+const anotacoes = lerListaLocalStorage(`pcm_anotacoes_${usuarioAtual}`);
+const index = anotacoes.findIndex(a => a.id === anotacaoEditandoId);
+if (index !== -1) {
+anotacoes[index].texto = novoTexto;
+salvarLocalStorage(`pcm_anotacoes_${usuarioAtual}`, anotacoes);
+carregarAnotacoes();
+}
+
+fecharModalAlterar();
+}
+
+function limparTodasAnotacoes() {
+if (confirm('Tem certeza que deseja limpar TODAS as anotações? Esta ação não pode ser desfeita.')) {
+salvarLocalStorage(`pcm_anotacoes_${usuarioAtual}`, []);
+carregarAnotacoes();
+}
+}
+
+// ==================== LIMPAR FORMULÁRIO ====================
+function limparFormulario() {
+if (confirm('Limpar todos os campos do formulário?')) {
+const inputs = document.querySelectorAll('#formulario input, #formulario textarea');
+inputs.forEach(input => {
+if (input.type !== 'button' && input.type !== 'submit') {
+input.value = '';
+}
+});
+document.getElementById('resultados').innerHTML = '';
+document.getElementById('gerar-pdf').style.display = 'none';
+alert('Formulário limpo.');
+}
+}
+
+// ==================== DASHBOARD ====================
+function alternarPagina(pageId) {
+document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+document.getElementById(`page-${pageId}`).classList.add('active');
+
+document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+document.querySelector(`[data-page="${pageId}"]`).classList.add('active');
+
+if (pageId === 'dashboard') atualizarDashboard();
+if (pageId === 'historico') exibirHistorico();
+if (pageId === 'anotacoes') carregarAnotacoes();
+if (pageId === 'ordens') renderizarOrdens();
+}
+
+function atualizarDashboard() {
+carregarUltimosCalculos();
+atualizarCardsDashboard();
+atualizarGraficosDashboard();
+}
+
+function carregarUltimosCalculos() {
+const historico = lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`);
+const recentList = document.getElementById('recent-list');
+
+if (historico.length === 0) {
+recentList.innerHTML = '<div class="recent-item">Nenhum cálculo realizado ainda.</div>';
+return;
+}
+
+const ultimos = historico.slice(0, 5);
+recentList.innerHTML = ultimos.map(item => {
+const dataFormatada = new Date(item.timestamp).toLocaleString('pt-BR');
+const principais = Object.entries(item.resultados).slice(0, 2);
+const resumo = principais.map(([k, v]) => `${k}: ${v}`).join(' | ');
+return `
+<div class="recent-item" onclick="visualizarHistorico(${item.id})">
+<div class="recent-info">
+<strong>${textoSeguro(item.equipamento || 'Não especificado')}</strong><br>
+<small>${textoSeguro(resumo)}</small>
+</div>
+<div class="recent-date">${textoSeguro(dataFormatada)}</div>
+</div>
+`;
+}).join('');
+}
+
+function atualizarCardsDashboard() {
+const historico = lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`);
+if (historico.length === 0) {
+['card-mtbf','card-mttr','card-disponibilidade','card-confiabilidade'].forEach(id => { const el=document.getElementById(id); if(el) el.textContent='--'; });
+return;
+}
+
+const ultimo = historico[0];
+const resultados = ultimo.resultados;
+
+document.getElementById('card-mtbf').textContent = resultados['MTBF'] ?? '--';
+document.getElementById('card-mttr').textContent = resultados['MTTR'] ?? '--';
+document.getElementById('card-disponibilidade').textContent = resultados['Disponibilidade'] !== undefined ? resultados['Disponibilidade'] + '%' : '--';
+document.getElementById('card-confiabilidade').textContent = resultados['Confiabilidade'] !== undefined ? resultados['Confiabilidade'] + '%' : '--';
+}
+
+function atualizarGraficosDashboard() {
+const historico = lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`);
+if (historico.length === 0) {
+['treemap-container','gauge-container','waterfall-container'].forEach(id => { const el=document.getElementById(id); if(el) el.innerHTML='<div class="text-muted text-center p-4">Nenhum dado disponível.</div>'; });
+return;
+}
+
+const ultimo = historico[0];
+const resultados = ultimo.resultados;
+
+atualizarTreemap(resultados);
+atualizarGauge(resultados);
+atualizarWaterfall(historico);
+}
+
+function atualizarTreemap(resultados) {
+const container = document.getElementById('treemap-container');
+if (!container) return;
+
+const dadosTreemap = [];
+
+if (resultados['MTBF']) {
+dadosTreemap.push({ name: 'MTBF', value: parseFloat(resultados['MTBF']), category: 'Tempo médio entre falhas', unidade: 'min', formatar: (v) => v.toFixed(2) });
+}
+if (resultados['MTTR']) {
+dadosTreemap.push({ name: 'MTTR', value: parseFloat(resultados['MTTR']), category: 'Tempo médio de reparo', unidade: 'min', formatar: (v) => v.toFixed(2) });
+}
+if (resultados['Confiabilidade']) {
+dadosTreemap.push({ name: 'Confiabilidade', value: parseFloat(resultados['Confiabilidade']), category: 'Probabilidade de operação sem falha', unidade: '%', formatar: (v) => v.toFixed(1) });
+}
+if (resultados['Disponibilidade']) {
+dadosTreemap.push({ name: 'Disponibilidade', value: parseFloat(resultados['Disponibilidade']), category: 'Desempenho operacional', unidade: '%', formatar: (v) => v.toFixed(1) });
+}
+if (resultados['FMP']) {
+dadosTreemap.push({ name: 'FMP', value: parseFloat(resultados['FMP']), category: 'Preventivas realizadas', unidade: '%', formatar: (v) => v.toFixed(1) });
+}
+if (resultados['Cumprimento Prog.']) {
+dadosTreemap.push({ name: 'Cumprimento', value: parseFloat(resultados['Cumprimento Prog.']), category: 'HH executadas sobre planejadas', unidade: '%', formatar: (v) => v.toFixed(1) });
+}
+if (resultados['CPMV']) {
+dadosTreemap.push({ name: 'CPMV', value: parseFloat(resultados['CPMV']), category: 'Custo', unidade: '%', formatar: (v) => v.toFixed(2) });
+}
+if (resultados['Backlog']) {
+dadosTreemap.push({ name: 'Backlog', value: parseFloat(resultados['Backlog']), category: 'Backlog', unidade: 'semanas', formatar: (v) => v.toFixed(2) });
+}
+if (resultados['Taxa Atraso']) {
+dadosTreemap.push({ name: 'Taxa Atraso', value: parseFloat(resultados['Taxa Atraso']), category: 'Ordens em atraso', unidade: '%', formatar: (v) => v.toFixed(1) });
+}
+
+if (dadosTreemap.length === 0) {
+container.innerHTML = '<div class="text-muted text-center p-4">Nenhum dado disponível.</div>';
+return;
+}
+
+const maxValue = Math.max(...dadosTreemap.map(d => d.value));
+const colors = {
+'MTBF': '#3b82f6', 'MTTR': '#8b5cf6', 'Confiabilidade': '#10b981',
+'Disponibilidade': '#f59e0b', 'FMP': '#06b6d4', 'Cumprimento': '#ec489a',
+'CPMV': '#f97316', 'Backlog': '#ef4444', 'Taxa Atraso': '#f59e0b'
+};
+
+container.innerHTML = `
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;">
+${dadosTreemap.map(d => {
+const percentage = (d.value / maxValue) * 100;
+const color = colors[d.name] || '#010710';
+return `
+<div style="background: ${color}10; border: 2px solid ${color}; border-radius: 12px; padding: 16px; text-align: center;">
+<div style="font-size: 0.75rem; color: ${color}; text-transform: uppercase; font-weight: 600;">${d.name}</div>
+<div style="font-size: 1.4rem; font-weight: bold; color: #f3f5f7; margin: 8px 0;">
+${d.formatar(d.value)} <span style="font-size: 1.0rem; color: #ebedf1;">${d.unidade}</span>
+</div>
+<div style="font-size: 0.90rem; color: #f5f6f8;">${d.category}</div>
+<div style="margin-top: 12px; height: 4px; background: ${color}30; border-radius: 2px;">
+<div style="width: ${percentage}%; height: 100%; background: ${color}; border-radius: 2px;"></div>
+</div>
+</div>
+`;
+}).join('')}
+</div>
+`;
+}
+
+function atualizarGauge(resultados) {
+const container = document.getElementById('gauge-container');
+if (!container) return;
+
+const disponibilidade = parseFloat(resultados['Disponibilidade']) || 0;
+const meta = 85;
+const percentage = Math.min(100, Math.max(0, disponibilidade));
+const canvasId = 'gauge-canvas-' + Date.now();
+
+container.innerHTML = `
+<div style="text-align: center;">
+<div style="position: relative; width: 200px; height: 100px; margin: 0 auto;">
+<canvas id="${canvasId}" width="200" height="100" style="width: 200px; height: 100px;"></canvas>
+<div style="position: absolute; bottom: 5px; left: 0; right: 0; text-align: center;">
+<span style="font-size: 1.5rem; font-weight: bold; color: ${disponibilidade >= meta ? '#10b981' : '#f59e0b'}">${disponibilidade}%</span>
+<div style="font-size: 0.7rem; color: #64748b;">Meta: ${meta}%</div>
+</div>
+</div>
+<div style="display: flex; justify-content: center; gap: 20px; margin-top: 10px;">
+<div><span style="color: #10b981;">●</span> Acima da Meta</div>
+<div><span style="color: #f59e0b;">●</span> Abaixo da Meta</div>
+</div>
+</div>
+`;
+
+setTimeout(() => {
+const canvas = document.getElementById(canvasId);
+if (canvas) {
+const ctx = canvas.getContext('2d');
+const width = 200, height = 100;
+const centerX = width / 2;
+const centerY = height;
+const radius = 75;
+
+ctx.clearRect(0, 0, width, height);
+ctx.beginPath();
+ctx.arc(centerX, centerY, radius, Math.PI, 0, false);
+ctx.strokeStyle = '#e2e8f0';
+ctx.lineWidth = 12;
+ctx.stroke();
+
+const angle = (percentage / 100) * Math.PI;
+ctx.beginPath();
+ctx.arc(centerX, centerY, radius, Math.PI, Math.PI - angle, true);
+ctx.strokeStyle = disponibilidade >= meta ? '#10b981' : '#f59e0b';
+ctx.lineWidth = 12;
+ctx.stroke();
+}
+}, 10);
+}
+
+function atualizarWaterfall(historico) {
+const container = document.getElementById('waterfall-container');
+if (!container) return;
+
+if (historico.length < 2) {
+container.innerHTML = '<div class="text-muted text-center p-4">Adicione mais cálculos para ver a evolução.</div>';
+return;
+}
+
+const ultimos = historico.slice(0, 5).reverse();
+const labels = ultimos.map((_, i) => `#${i+1}`);
+const disponibilidades = ultimos.map(item => parseFloat(item.resultados['Disponibilidade']) || 0);
+const canvasId = 'waterfall-canvas-' + Date.now();
+
+container.innerHTML = `
+<div><canvas id="${canvasId}" style="max-height: 200px; width: 100%;"></canvas></div>
+<div style="display: flex; gap: 16px; justify-content: center; margin-top: 15px;">
+<div><span style="display: inline-block; width: 12px; height: 12px; background: #10b981; border-radius: 2px;"></span> Aumento</div>
+<div><span style="display: inline-block; width: 12px; height: 12px; background: #ef4444; border-radius: 2px;"></span> Queda</div>
+</div>
+`;
+
+setTimeout(() => {
+const canvas = document.getElementById(canvasId);
+if (canvas && typeof Chart !== 'undefined') {
+const variacoes = [];
+for (let i = 1; i < disponibilidades.length; i++) {
+variacoes.push(disponibilidades[i] - disponibilidades[i-1]);
+}
+
+if (window.waterfallChartInstance) window.waterfallChartInstance.destroy();
+
+const ctx = canvas.getContext('2d');
+window.waterfallChartInstance = new Chart(ctx, {
+type: 'bar',
+data: {
+labels: labels.slice(1),
+datasets: [{
+label: 'Disponibilidade (%)',
+data: disponibilidades.slice(1),
+backgroundColor: variacoes.map(v => v >= 0 ? '#10b981' : '#ef4444'),
+borderRadius: 6,
+barPercentage: 0.7
+}]
+},
+options: {
+responsive: true,
+maintainAspectRatio: true,
+plugins: {
+legend: { display: false },
+tooltip: {
+callbacks: {
+label: (context) => {
+const valor = context.raw;
+const variacao = variacoes[context.dataIndex];
+const seta = variacao >= 0 ? '↑' : '↓';
+return `${valor}% (${seta} ${Math.abs(variacao).toFixed(1)}%)`;
+}
+}
+}
+},
+scales: {
+y: { beginAtZero: true, max: 100, grid: { color: '#e2e8f0' }, ticks: { color: '#64748b' } },
+x: { grid: { display: false }, ticks: { color: '#64748b' } }
+}
+}
+});
+}
+}, 10);
+}
+
+// ==================== CÁLCULOS ====================
+function calcularMetricas() {
+const equipamento = document.getElementById('equipamento').value || 'Não especificado';
+const data = document.getElementById('data').value || new Date().toISOString().split('T')[0];
+const notas = document.getElementById('notas').value || '';
+
+const tempoOperacao = parseFloat(document.getElementById('tempo_operacao').value);
+const falhasMTBF = parseFloat(document.getElementById('falhas_mtbf').value);
+const tempoReparo = parseFloat(document.getElementById('tempo_reparo').value);
+const falhasMTTR = parseFloat(document.getElementById('falhas_mttr').value);
+const t = parseFloat(document.getElementById('t').value);
+const custoManutencao = parseFloat(document.getElementById('custo_manutencao').value);
+const valorAtivos = parseFloat(document.getElementById('valor_ativos').value);
+const realizado = parseFloat(document.getElementById('realizado').value);
+const programado = parseFloat(document.getElementById('programado').value);
+const hhExecutada = parseFloat(document.getElementById('hhExecutada').value);
+const hhPlanejada = parseFloat(document.getElementById('hhPlanejada').value);
+const cargaHorariaOS = parseFloat(document.getElementById('carga_horaria_os').value);
+const capacidadeHoras = parseFloat(document.getElementById('capacidade_horas').value);
+const osAtrasadas = parseFloat(document.getElementById('os_atrasadas').value);
+const totalOsBacklog = parseFloat(document.getElementById('total_os_backlog').value);
+
+const resultados = {};
+const camposNaoNegativos = [
+['tempo_operacao', tempoOperacao], ['falhas_mtbf', falhasMTBF], ['tempo_reparo', tempoReparo],
+['falhas_mttr', falhasMTTR], ['t', t], ['custo_manutencao', custoManutencao],
+['valor_ativos', valorAtivos], ['realizado', realizado], ['programado', programado],
+['hhExecutada', hhExecutada], ['hhPlanejada', hhPlanejada], ['carga_horaria_os', cargaHorariaOS],
+['capacidade_horas', capacidadeHoras], ['os_atrasadas', osAtrasadas], ['total_os_backlog', totalOsBacklog]
+];
+const negativos = camposNaoNegativos.filter(([id, valor]) => !Number.isNaN(valor) && valor < 0);
+if (negativos.length) {
+alert('Existem valores negativos. Revise os campos: ' + negativos.map(([id]) => id).join(', '));
+return;
+}
+if (!usuarioAtual) { alert('Faça login antes de calcular e salvar indicadores.'); return; }
+
+let mtbf = null;
+if (Number.isFinite(tempoOperacao) && Number.isFinite(falhasMTBF) && tempoOperacao > 0 && falhasMTBF > 0) {
+mtbf = tempoOperacao / falhasMTBF;
+resultados["MTBF"] = mtbf.toFixed(2);
+document.getElementById('mtbf').value = mtbf.toFixed(2);
+}
+
+let mttr = null;
+if (Number.isFinite(tempoReparo) && Number.isFinite(falhasMTTR) && falhasMTTR > 0) {
+mttr = tempoReparo / falhasMTTR;
+resultados["MTTR"] = mttr.toFixed(2);
+document.getElementById('mttr').value = mttr.toFixed(2);
+}
+
+if (Number.isFinite(t) && t >= 0 && mtbf !== null && mtbf > 0) {
+resultados["Confiabilidade"] = (Math.exp(-t / mtbf) * 100).toFixed(2);
+}
+
+if (Number.isFinite(custoManutencao) && Number.isFinite(valorAtivos) && valorAtivos > 0) {
+resultados["CPMV"] = ((custoManutencao / valorAtivos) * 100).toFixed(2);
+}
+
+if (mtbf !== null && mttr !== null && (mtbf + mttr) > 0) {
+resultados["Disponibilidade"] = ((mtbf / (mtbf + mttr)) * 100).toFixed(2);
+document.getElementById('disp_mtbf').value = mtbf.toFixed(2);
+document.getElementById('disp_mtbf_mttr').value = (mtbf + mttr).toFixed(2);
+}
+
+if (Number.isFinite(realizado) && Number.isFinite(programado) && programado > 0) {
+resultados["FMP"] = ((realizado / programado) * 100).toFixed(2);
+document.getElementById('total_os').value = resultados["FMP"];
+}
+
+if (Number.isFinite(hhExecutada) && Number.isFinite(hhPlanejada) && hhPlanejada > 0) {
+resultados["Cumprimento Prog."] = ((hhExecutada / hhPlanejada) * 100).toFixed(2);
+document.getElementById('total_prog').value = resultados["Cumprimento Prog."];
+}
+
+if (Number.isFinite(cargaHorariaOS) && Number.isFinite(capacidadeHoras) && capacidadeHoras > 0) {
+resultados["Backlog"] = (cargaHorariaOS / capacidadeHoras).toFixed(2);
+document.getElementById('backlog').value = resultados["Backlog"];
+}
+
+if (Number.isFinite(osAtrasadas) && Number.isFinite(totalOsBacklog) && totalOsBacklog > 0) {
+resultados["Taxa Atraso"] = ((osAtrasadas / totalOsBacklog) * 100).toFixed(2);
+document.getElementById('taxa_atraso').value = resultados["Taxa Atraso"];
+}
+
+if (Object.keys(resultados).length === 0) {
+document.getElementById('resultados').innerHTML = '<div class="alert alert-warning">Preencha pelo menos um campo.</div>';
+document.getElementById('gerar-pdf').style.display = 'none';
+return;
+}
+
+exibirResultados(resultados);
+
+const dadosHistorico = {
+id: Date.now(), equipamento, data, notas, resultados,
+timestamp: new Date().toISOString(), usuario: usuarioAtual
+};
+
+salvarResultados(dadosHistorico);
+document.getElementById('gerar-pdf').style.display = 'block';
+}
+
+function exibirResultados(resultados) {
+const div = document.getElementById('resultados');
+const unidades = {
+"MTBF": "min", "MTTR": "min", "Confiabilidade": "%", "CPMV": "%",
+"Disponibilidade": "%", "FMP": "%", "Cumprimento Prog.": "%",
+"Backlog": "semanas", "Taxa Atraso": "%"
+};
+
+div.innerHTML = `
+<div class="row g-3 mt-2">
+${Object.entries(resultados).map(([k, v]) => `
+<div class="col-md-4 col-lg-3">
+<div class="card p-3 text-center">
+<small class="text-muted">${textoSeguro(k)}</small>
+<h3 class="mb-0">${textoSeguro(v)}</h3>
+<small class="text-muted">${unidades[k] || ''}</small>
+</div>
+</div>
+`).join('')}
+</div>
+`;
+}
+
+function salvarResultados(dados) {
+let historico = lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`);
+historico.unshift(dados);
+// Mantém o histórico completo; faça exportações periódicas como cópia de segurança.
+salvarLocalStorage(`historicoMetricas_${usuarioAtual}`, historico);
+exibirHistorico();
+atualizarDashboard();
+}
+
+function exibirHistorico() {
+const lista = document.getElementById("lista-historico");
+const filtroEquipamento = document.getElementById('filtro-equipamento')?.value.toLowerCase() || '';
+const filtroData = document.getElementById('filtro-data')?.value || '';
+const historico = lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`);
+
+const filtrados = historico.filter(item => {
+const matchEquip = String(item.equipamento || '').toLowerCase().includes(filtroEquipamento);
+const matchData = !filtroData || item.data === filtroData;
+return matchEquip && matchData;
+});
+
+if (filtrados.length === 0) {
+lista.innerHTML = '<li class="text-muted text-center p-4">Nenhum cálculo encontrado.</li>';
+const totalRegistros = document.getElementById('total-registros');
+if (totalRegistros) totalRegistros.innerText = historico.length;
+return;
+}
+
+lista.innerHTML = filtrados.map(item => {
+const dataCalc = new Date(item.timestamp).toLocaleString('pt-BR');
+const resumo = Object.entries(item.resultados).slice(0, 3).map(([k, v]) => `${k}: ${v}`).join(' | ');
+return `
+<li>
+<div>
+<strong>${textoSeguro(item.equipamento || 'Não especificado')}</strong><br>
+<small>${textoSeguro(dataCalc)} | Data Ref: ${textoSeguro(item.data)}</small><br>
+<small class="text-muted">${textoSeguro(resumo)}</small>
+</div>
+<div>
+<button onclick="visualizarHistorico(${item.id})" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye"></i></button>
+<button onclick="excluirHistorico(${item.id})" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+</div>
+</li>
+`;
+}).join('');
+
+const totalRegistros = document.getElementById('total-registros');
+if (totalRegistros) totalRegistros.innerText = historico.length;
+}
+
+function visualizarHistorico(id) {
+const historico = lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`);
+const item = historico.find(h => Number(h.id) === Number(id));
+if (item) {
+alternarPagina('metricas');
+exibirResultados(item.resultados);
+document.getElementById('equipamento').value = item.equipamento;
+document.getElementById('data').value = item.data;
+document.getElementById('notas').value = item.notas || '';
+}
+}
+
+function excluirHistorico(id) {
+if (confirm('Excluir este cálculo?')) {
+let historico = lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`);
+historico = historico.filter(item => Number(item.id) !== Number(id));
+salvarLocalStorage(`historicoMetricas_${usuarioAtual}`, historico);
+exibirHistorico();
+atualizarDashboard();
+}
+}
+
+function atualizarInformacoes() {
+if (confirm('Limpar TODO o histórico?')) {
+salvarLocalStorage(`historicoMetricas_${usuarioAtual}`, []);
+exibirHistorico();
+atualizarDashboard();
+alert('Histórico limpo.');
+}
+}
+
+function exportarHistorico() {
+const historico = localStorage.getItem(`historicoMetricas_${usuarioAtual}`);
+if (!historico || historico === '[]') return alert('Nenhum histórico.');
+const blob = new Blob([historico], { type: 'application/json;charset=utf-8;' });
+const url = URL.createObjectURL(blob);
+const a = document.createElement('a');
+a.href = url;
+const usuarioArquivo = String(usuarioAtual).replace(/[^a-zA-Z0-9_-]+/g, '_');
+a.download = `historico_${usuarioArquivo}_${new Date().toISOString().slice(0,10)}.json`;
+a.click();
+URL.revokeObjectURL(url);
+}
+
+function exportarCSV() {
+const historico = lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`);
+if (historico.length === 0) return alert('Nenhum dado');
+
+const todasMetricas = new Set();
+historico.forEach(item => Object.keys(item.resultados).forEach(k => todasMetricas.add(k)));
+const headers = ['Data', 'Equipamento', 'Data Ref.', ...todasMetricas];
+const linhas = [headers];
+
+historico.forEach(item => {
+const linha = [new Date(item.timestamp).toLocaleString('pt-BR'), item.equipamento, item.data];
+headers.slice(3).forEach(m => linha.push(item.resultados[m] || ''));
+linhas.push(linha);
+});
+
+const csv = linhas.map(row => row.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+const blob = new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8;' });
+const url = URL.createObjectURL(blob);
+const a = document.createElement('a');
+a.href = url;
+const usuarioArquivo = String(usuarioAtual).replace(/[^a-zA-Z0-9_-]+/g, '_');
+a.download = `metricas_${usuarioArquivo}_${new Date().toISOString().slice(0,10)}.csv`;
+a.click();
+URL.revokeObjectURL(url);
+}
+
+function gerarPDF() {
+if (!window.jspdf?.jsPDF) {
+alert('A biblioteca de PDF não foi carregada. Verifique sua conexão com a internet e tente novamente.');
+return;
+}
+const { jsPDF } = window.jspdf;
+const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+const getValue = (id) => document.getElementById(id)?.value ?? '';
+const equipamento = getValue('equipamento').trim() || 'Não especificado';
+const data = getValue('data') || new Date().toISOString().slice(0, 10);
+const notas = getValue('notas').trim();
+const historico = lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`);
+const registro = historico.find(item =>
+  item.equipamento === equipamento && item.data === data &&
+  item.timestamp && Math.abs(Date.now() - new Date(item.timestamp).getTime()) < 120000
+) || historico[0];
+const resultados = registro?.resultados || {};
+const fmt = (v, casas=2) => Number.isFinite(Number(v)) ? Number(v).toLocaleString('pt-BR',{minimumFractionDigits:casas,maximumFractionDigits:casas}) : 'Não informado';
+const unidade = {
+  'MTBF':'min','MTTR':'min','Confiabilidade':'%','CPMV':'%',
+  'Disponibilidade':'%','FMP':'%','Cumprimento Prog.':'%',
+  'Backlog':'semanas','Taxa Atraso':'%'
+};
+const definicoes = {
+  'MTBF':['Tempo médio entre falhas','Tempo de operação ÷ número de paradas'],
+  'MTTR':['Tempo médio para reparo','Tempo total de reparo ÷ número de reparos'],
+  'Confiabilidade':['Probabilidade de operar sem falha no intervalo informado','R(t) = e elevado a (-t ÷ MTBF)'],
+  'CPMV':['Custo de manutenção sobre o valor dos ativos','Custo de manutenção ÷ valor dos ativos × 100'],
+  'Disponibilidade':['Disponibilidade calculada pelo MTBF e MTTR','MTBF ÷ (MTBF + MTTR) × 100'],
+  'FMP':['Percentual de preventivas realizadas','Preventivas realizadas ÷ preventivas programadas × 100'],
+  'Cumprimento Prog.':['Cumprimento da programação em horas','HH executadas ÷ HH planejadas × 100'],
+  'Backlog':['Carga pendente em semanas de capacidade','HH pendentes ÷ capacidade semanal'],
+  'Taxa Atraso':['Percentual de ordens atrasadas','OS atrasadas ÷ total de OS × 100']
+};
+const entradas = [
+  ['Tempo de operação',getValue('tempo_operacao'),'min'],
+  ['Número de paradas (MTBF)',getValue('falhas_mtbf'),'paradas'],
+  ['Tempo total de reparo',getValue('tempo_reparo'),'min'],
+  ['Número de reparos (MTTR)',getValue('falhas_mttr'),'reparos'],
+  ['Intervalo t da confiabilidade',getValue('t'),'min'],
+  ['Custo de manutenção',getValue('custo_manutencao'),'R$'],
+  ['Valor dos ativos',getValue('valor_ativos'),'R$'],
+  ['Preventivas realizadas',getValue('realizado'),'OS'],
+  ['Preventivas programadas',getValue('programado'),'OS'],
+  ['HH executadas',getValue('hhExecutada'),'HH'],
+  ['HH planejadas',getValue('hhPlanejada'),'HH'],
+  ['Carga horária pendente',getValue('carga_horaria_os'),'HH'],
+  ['Capacidade semanal',getValue('capacidade_horas'),'HH/semana'],
+  ['OS atrasadas',getValue('os_atrasadas'),'OS'],
+  ['Total de OS',getValue('total_os_backlog'),'OS']
+];
+
+const azul = [37,99,235], escuro=[31,41,55], cinza=[100,116,139];
+const margem=16, largura=178;
+doc.setFillColor(...escuro); doc.rect(0,0,210,38,'F');
+doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(18);
+doc.text('RELATÓRIO GERENCIAL DE PCM',margem,17);
+doc.setFont('helvetica','normal'); doc.setFontSize(9);
+doc.text('Indicadores de manutenção | Análise do equipamento',margem,25);
+doc.text(`Emitido em ${new Date().toLocaleString('pt-BR')} | Usuário: ${usuarioAtual || 'local'}`,margem,32);
+
+doc.setTextColor(escuro[0],escuro[1],escuro[2]); doc.setFont('helvetica','bold'); doc.setFontSize(13);
+doc.text('1. Identificação da análise',margem,49);
+doc.setFont('helvetica','normal'); doc.setFontSize(10);
+doc.text(`Equipamento: ${equipamento}`,margem,57);
+doc.text(`Data de referência: ${data.split('-').reverse().join('/')}`,margem,64);
+
+const metricas = Object.entries(resultados).filter(([k,v]) => definicoes[k] && Number.isFinite(Number(v)));
+doc.autoTable({
+ startY:71, head:[['Indicador','Resultado','Unidade','Interpretação']],
+ body:metricas.map(([k,v])=>[k,fmt(v,k==='CPMV'?2:2),unidade[k],definicoes[k][0]]),
+ theme:'striped', styles:{fontSize:8,cellPadding:2.5,textColor:[45,55,72]},
+ headStyles:{fillColor:azul,textColor:255,fontStyle:'bold'},
+ columnStyles:{0:{cellWidth:35},1:{cellWidth:25},2:{cellWidth:22},3:{cellWidth:96}},
+ margin:{left:margem,right:margem}
+});
+
+let y=(doc.lastAutoTable?.finalY||75)+10;
+if(y>235){doc.addPage();y=20;}
+doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(...escuro);
+doc.text('2. Dados utilizados no cálculo',margem,y);
+doc.autoTable({
+ startY:y+5, head:[['Dado de entrada','Valor informado','Unidade']],
+ body:entradas.filter(row=>String(row[1]).trim()!=='').map(row=>[row[0],row[1],row[2]]),
+ theme:'grid',styles:{fontSize:8,cellPadding:2.2},
+ headStyles:{fillColor:escuro,textColor:255},
+ columnStyles:{0:{cellWidth:85},1:{cellWidth:45},2:{cellWidth:48}},
+ margin:{left:margem,right:margem}
+});
+
+y=(doc.lastAutoTable?.finalY||y+10)+10;
+if(y>245){doc.addPage();y=20;}
+doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(...escuro);
+doc.text('3. Critérios de cálculo e leitura',margem,y);
+const criterios = [
+'MTBF e MTTR são apresentados em minutos, conforme os dados de entrada.',
+'A confiabilidade utiliza o modelo exponencial, que pressupõe taxa de falhas constante no intervalo analisado.',
+'O cumprimento da programação é calculado por HH executadas sobre HH planejadas.',
+'O backlog é expresso em semanas usando a capacidade semanal informada.',
+'As metas devem ser definidas conforme criticidade, processo e política de manutenção da unidade.'
+];
+doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(55,65,81);
+doc.text(doc.splitTextToSize(criterios.map(t=>'• '+t).join('\n'),largura),margem,y+7);
+
+if(notas){
+  y += 34;
+  if(y>265){doc.addPage();y=20;}
+  doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(...escuro);
+  doc.text('4. Observações do PCM',margem,y);
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(55,65,81);
+  doc.text(doc.splitTextToSize(notas,largura),margem,y+7);
+}
+const paginas=doc.getNumberOfPages();
+for(let pg=1;pg<=paginas;pg++){
+ doc.setPage(pg); doc.setDrawColor(220,225,232); doc.line(margem,285,194,285);
+ doc.setFontSize(8); doc.setTextColor(...cinza);
+ doc.text('PCM 4.0 | Relatório de apoio à decisão — validar os dados de origem antes de tomar decisões.',margem,290);
+ doc.text(`${pg}/${paginas}`,194,290,{align:'right'});
+}
+const nomeArquivo=String(equipamento).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'_').replace(/^_+|_+$/g,'')||'equipamento';
+doc.save(`relatorio_pcm_${nomeArquivo}_${data}.pdf`);
+}
+
+// ==================== MODAL ====================
+function criarModalAlterar() {
+const modal = document.createElement('div');
+modal.id = 'modal-alterar';
+modal.className = 'modal';
+modal.innerHTML = `
+<div class="modal-content">
+<h3><i class="fas fa-edit"></i> Alterar Anotação</h3>
+<textarea id="modal-alterar-texto" class="form-control" rows="3"></textarea>
+<div class="modal-actions" style="display: flex; gap: 10px; justify-content: flex-end;">
+<button onclick="salvarAlteracao()" class="btn btn-primary">Salvar</button>
+<button onclick="fecharModalAlterar()" class="btn btn-secondary">Cancelar</button>
+</div>
+</div>
+`;
+document.body.appendChild(modal);
+}
+
+
+// ==================== ORDENS DE MANUTENÇÃO ====================
+function chaveOrdens(){ return `pcm_ordens_${usuarioAtual}`; }
+function lerOrdens(){ return lerListaLocalStorage(chaveOrdens()); }
+function salvarOrdens(lista){ return salvarLocalStorage(chaveOrdens(), lista); }
+function proximoNumeroOM(){
+ const ano=new Date().getFullYear(); const lista=lerOrdens();
+ const numeros=lista.map(o=>Number(String(o.numero||'').split('-').pop())).filter(Number.isFinite);
+ return `OM-${ano}-${String(Math.max(0,...numeros)+1).padStart(4,'0')}`;
+}
+function novaOrdemManutencao(id=null){
+ const area=document.getElementById('om-form-area'); const atual=id?lerOrdens().find(o=>o.id===id):null;
+ const v=(k)=>escapeHtml(atual?.[k]??'');
+ area.innerHTML=`<section class="om-form" id="om-editor"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><h3><i class="fas fa-clipboard-list"></i> ${atual?'Editar ordem':'Nova Ordem de Manutenção'}</h3><button class="btn btn-sm btn-outline-light" onclick="fecharFormOM()">Fechar</button></div>
+ <form id="form-om" onsubmit="salvarOrdemManutencao(event, ${atual?`'${atual.id}'`:'null'})"><div class="om-form-grid">
+ <div><label>Número da OM</label><input class="form-control" value="${v('numero')||(!atual?proximoNumeroOM():'')}" readonly></div>
+ <div><label>Data de abertura *</label><input class="form-control" name="dataAbertura" type="date" value="${v('dataAbertura')||new Date().toISOString().slice(0,10)}" required></div>
+ <div><label>Equipamento / TAG *</label><input class="form-control" name="equipamento" value="${v('equipamento')}" required maxlength="120" placeholder="Ex.: Prensa Hidráulica - PR-01"></div>
+ <div><label>Setor</label><input class="form-control" name="setor" value="${v('setor')}" maxlength="100"></div>
+ <div><label>Tipo de manutenção *</label><select class="form-control" name="tipo" required>${['Corretiva','Preventiva','Preditiva','Inspeção','Melhoria','Lubrificação'].map(x=>`<option ${atual?.tipo===x?'selected':''}>${x}</option>`).join('')}</select></div>
+ <div><label>Prioridade *</label><select class="form-control" name="prioridade" required>${['Baixa','Média','Alta','Crítica'].map(x=>`<option ${atual?.prioridade===x?'selected':''}>${x}</option>`).join('')}</select></div>
+ <div><label>Solicitante / origem</label><input class="form-control" name="solicitante" value="${v('solicitante')}" maxlength="100"></div>
+ <div><label>Responsável / equipe</label><input class="form-control" name="responsavel" value="${v('responsavel')}" maxlength="100"></div>
+ <div><label>Status</label><select class="form-control" name="status">${['Aberta','Planejada','Programada','Em execução','Concluída','Encerrada','Cancelada'].map(x=>`<option ${((atual?.status||'Aberta')===x)?'selected':''}>${x}</option>`).join('')}</select></div>
+ <div><label>Data prevista</label><input class="form-control" name="dataPrevista" type="date" value="${v('dataPrevista')}"></div>
+ <div><label>HH prevista</label><input class="form-control" name="hhPrevista" type="number" min="0" step="0.01" value="${v('hhPrevista')}" placeholder="0,00"></div>
+ <div><label>HH realizada</label><input class="form-control" name="hhRealizada" type="number" min="0" step="0.01" value="${v('hhRealizada')}" placeholder="Preencher na conclusão"></div>
+ <div class="om-span-2"><label>Descrição do serviço *</label><textarea class="form-control" name="descricao" required maxlength="2000">${v('descricao')}</textarea></div>
+ <div><label>Falha / necessidade identificada</label><textarea class="form-control" name="falha" maxlength="1500">${v('falha')}</textarea></div>
+ <div class="om-span-2"><label>Materiais / recursos necessários</label><textarea class="form-control" name="materiais" maxlength="1500">${v('materiais')}</textarea></div>
+ <div class="om-span-2"><label>Apontamento do técnico — atividade / observação</label><textarea class="form-control" name="observacaoAtividade" maxlength="2000" placeholder="Transcrever o apontamento registrado à mão pelo técnico">${v('observacaoAtividade')}</textarea></div>
+ <div><label>Nome do técnico</label><input class="form-control" name="tecnicoNome" value="${v('tecnicoNome')}" maxlength="120"></div>
+ <div><label>Chapa / matrícula</label><input class="form-control" name="tecnicoChapa" value="${v('tecnicoChapa')}" maxlength="40"></div>
+ <div><label>Data e hora de início</label><input class="form-control" name="dataHoraInicio" type="datetime-local" value="${v('dataHoraInicio')}"></div>
+ <div><label>Data e hora de término</label><input class="form-control" name="dataHoraFim" type="datetime-local" value="${v('dataHoraFim')}"></div>
+ <div class="om-span-2"><label>Serviço executado / observações de encerramento</label><textarea class="form-control" name="execucao" maxlength="2000">${v('execucao')}</textarea></div>
+ </div><div class="om-actions"><button class="btn btn-primary" type="submit"><i class="fas fa-save"></i> Salvar ordem</button><button class="btn btn-outline-light" type="button" onclick="fecharFormOM()">Cancelar</button></div></form></section>`;
+ area.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function salvarOrdemManutencao(event,id){
+ event.preventDefault(); const form=event.target; const fd=new FormData(form); const dados=Object.fromEntries(fd.entries());
+ const hhPrevista=Number(dados.hhPrevista||0), hhRealizada=Number(dados.hhRealizada||0);
+ if(hhPrevista<0||hhRealizada<0||!Number.isFinite(hhPrevista)||!Number.isFinite(hhRealizada)){alert('As horas não podem ser negativas.');return;}
+ if(dados.dataPrevista&&dados.dataPrevista<dados.dataAbertura){alert('A data prevista não pode ser anterior à abertura da ordem.');return;}
+ if(dados.dataHoraInicio&&dados.dataHoraFim&&new Date(dados.dataHoraFim)<new Date(dados.dataHoraInicio)){alert('A data e hora de término não podem ser anteriores ao início. Confira os apontamentos do técnico.');return;}
+ if(['Concluída','Encerrada'].includes(dados.status)){
+   const pendencias=[];
+   if(!dados.tecnicoNome?.trim())pendencias.push('nome do técnico');
+   if(!dados.tecnicoChapa?.trim())pendencias.push('chapa/matrícula');
+   if(!dados.dataHoraInicio)pendencias.push('data e hora de início');
+   if(!dados.dataHoraFim)pendencias.push('data e hora de término');
+   if(hhRealizada<=0)pendencias.push('HH realizada maior que zero');
+   if(pendencias.length){alert('Para concluir a OM, preencha: '+pendencias.join(', ')+'.');return;}
+ }
+ const lista=lerOrdens(); const agora=new Date().toISOString();
+ if(id){const i=lista.findIndex(o=>o.id===id);if(i<0){alert('Ordem não encontrada.');return;}lista[i]={...lista[i],...dados,hhPrevista,hhRealizada,atualizadaEm:agora};}
+ else{lista.unshift({id:`om_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,numero:proximoNumeroOM(),...dados,hhPrevista,hhRealizada,criadaEm:agora,atualizadaEm:agora});}
+ if(salvarOrdens(lista)){fecharFormOM();renderizarOrdens();alert(id?'Ordem atualizada com sucesso.':'Ordem criada com sucesso.');}
+}
+function fecharFormOM(){document.getElementById('om-form-area').innerHTML='';}
+function renderizarOrdens(){
+ const lista=lerOrdens(); const busca=(document.getElementById('om-busca')?.value||'').toLowerCase(); const status=document.getElementById('om-filtro-status')?.value||''; const tipo=document.getElementById('om-filtro-tipo')?.value||'';
+ const abertas=lista.filter(o=>!['Concluída','Encerrada','Cancelada'].includes(o.status));
+ document.getElementById('om-total-abertas').textContent=abertas.length;document.getElementById('om-total-execucao').textContent=lista.filter(o=>o.status==='Em execução').length;document.getElementById('om-total-concluidas').textContent=lista.filter(o=>['Concluída','Encerrada'].includes(o.status)).length;document.getElementById('om-hh-abertas').textContent=abertas.reduce((s,o)=>s+Number(o.hhPrevista||0),0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
+ const filtradas=lista.filter(o=>(!status||o.status===status)&&(!tipo||o.tipo===tipo)&&(!busca||[o.numero,o.equipamento,o.descricao,o.setor].some(x=>String(x||'').toLowerCase().includes(busca))));
+ const tbody=document.getElementById('om-tabela'); if(!filtradas.length){tbody.innerHTML='<tr><td colspan="7" class="om-empty">Nenhuma ordem encontrada para os filtros selecionados.</td></tr>';return;}
+ tbody.innerHTML=filtradas.map(o=>`<tr><td><strong>${escapeHtml(o.numero)}</strong><br><small class="text-muted">${escapeHtml(o.dataAbertura||'')}</small></td><td>${escapeHtml(o.equipamento)}<br><small class="text-muted">${escapeHtml(o.setor||'')}</small></td><td>${escapeHtml(o.tipo)}<br><span class="om-prioridade ${escapeHtml(o.prioridade)}">${escapeHtml(o.prioridade)}</span></td><td>${escapeHtml(o.dataPrevista||'—')}</td><td><span class="om-status" data-status="${escapeHtml(o.status)}">${escapeHtml(o.status)}</span></td><td>${Number(o.hhPrevista||0).toLocaleString('pt-BR',{maximumFractionDigits:2})}</td><td><button class="om-icon-btn" title="Editar" onclick="novaOrdemManutencao('${o.id}')"><i class="fas fa-edit"></i></button><button class="om-icon-btn" title="Imprimir" onclick="imprimirOrdem('${o.id}')"><i class="fas fa-print"></i></button><button class="om-icon-btn" title="Excluir" onclick="excluirOrdem('${o.id}')"><i class="fas fa-trash"></i></button></td></tr>`).join('');
+}
+function excluirOrdem(id){if(!confirm('Excluir esta ordem de manutenção?'))return;const nova=lerOrdens().filter(o=>o.id!==id);if(salvarOrdens(nova))renderizarOrdens();}
+function imprimirOrdem(id){
+ const o=lerOrdens().find(x=>x.id===id);if(!o)return;
+ const dataBR=(v)=>{if(!v)return '—';const p=String(v).slice(0,10).split('-');return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:String(v)};
+ const dataHoraBR=(v)=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?String(v):d.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});};
+ const val=(v,alt='—')=>escapeHtml(String(v??'').trim()||alt).toUpperCase();
+ const numero=val(o.numero),status=val(o.status);
+ const tecnico=val(o.tecnicoNome,''),chapa=val(o.tecnicoChapa,'');
+ const inicio=dataHoraBR(o.dataHoraInicio),fim=dataHoraBR(o.dataHoraFim);
+ const hhPrev=Number(o.hhPrevista||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' H';
+ const hhReal=Number(o.hhRealizada||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' H';
+ const obs=val(o.observacaoAtividade,'');
+ const exec=val(o.execucao,'');
+ const temApontamento=!!(tecnico||chapa||o.dataHoraInicio||o.dataHoraFim||obs||Number(o.hhRealizada)>0);
+ const linhaEquipe=(preenchida=false)=>preenchida
+   ? `<tr><td>${val(o.descricao,'ATIVIDADE NÃO INFORMADA')}</td><td>${[tecnico,chapa].filter(Boolean).join(' / ')||'—'}</td><td>${inicio}</td><td>${fim}</td><td>${obs||'—'}</td><td><span class="assinatura-celula"></span></td></tr>`
+   : '<tr><td></td><td></td><td></td><td></td><td></td><td><span class="assinatura-celula"></span></td></tr>';
+ const linhas=Array.from({length:5},(_,i)=>linhaEquipe(temApontamento&&i===0)).join('');
+ const html=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>ORDEM DE MANUTENÇÃO ${numero}</title>
+ <style>
+ @page{size:A4 portrait;margin:7mm}
+ *{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#111;font-family:Arial,Helvetica,sans-serif;font-size:8pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .sheet{width:100%;max-width:196mm;margin:0 auto;text-transform:uppercase}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:2.5px solid #17365d;padding-bottom:5px;margin-bottom:5px}
+ .brand{display:flex;align-items:center;gap:7px}.mark{background:#17365d;color:#fff;font-weight:800;font-size:14pt;padding:6px 9px}.brandname{font-weight:800;font-size:11pt;color:#172b4d}.brandname small{display:block;font-size:5.5pt;letter-spacing:.07em;color:#334155;margin-top:2px}
+ .doc-title{text-align:right}.doc-title span{display:block;font-size:6.5pt;font-weight:700;color:#263445;letter-spacing:.06em}.doc-title strong{display:block;font-size:14pt;color:#17365d;margin-top:2px}
+ .meta{display:flex;justify-content:space-between;background:#e8eef5;border-left:3px solid #d18a21;padding:4px 6px;margin-bottom:5px;font-size:6.5pt;font-weight:700;color:#111}
+ .section{margin:0 0 5px;break-inside:avoid}.section h2{margin:0 0 3px;background:#17365d;color:#fff;padding:4px 6px;font-size:7pt;letter-spacing:.04em}
+ .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}.field{border:1px solid #9aa5b1;padding:3px 5px;min-height:25px;overflow-wrap:anywhere}.field.full{grid-column:1/-1}.label{display:block;font-size:5.6pt;font-weight:800;color:#222;margin:0 0 2px}.value{display:block;font-size:7.3pt;font-weight:700;color:#000;white-space:pre-wrap;line-height:1.15}
+ .textgrid{display:grid;grid-template-columns:1fr 1fr;gap:3px}.textblock{border:1px solid #9aa5b1;padding:4px 5px;min-height:31px;overflow-wrap:anywhere}.textblock.full{grid-column:1/-1}.textblock .value{font-size:7pt;font-weight:600;line-height:1.2}
+ .instruction{font-size:6pt;font-weight:700;color:#222;border:1px solid #9aa5b1;padding:3px 5px;background:#f5f7fa}
+ .table{width:100%;border-collapse:collapse;font-size:6.1pt;margin-top:4px;table-layout:fixed}.table th{background:#e8eef5;color:#172b4d;font-weight:800;text-align:left}.table th,.table td{border:1px solid #7d8792;padding:4px;color:#111;overflow-wrap:anywhere}.table td{height:17mm;vertical-align:top}.table th{font-size:5.7pt;line-height:1.15}.assinatura-celula{display:block;border-bottom:1px solid #64748b;height:11mm;margin:0 2px 1px}
+ .closing{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-top:4px}.closing .field{min-height:27px}.closing .field.wide{grid-column:span 2}
+ .signatures{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:13px;break-inside:avoid}.sig{text-align:center;padding-top:9px}.sig .line{border-top:1px solid #334155;padding-top:3px;font-size:5.8pt;font-weight:800;color:#111}.sig small{display:block;color:#333;font-size:5.2pt;margin-top:1px}
+ .footer{display:flex;justify-content:space-between;border-top:1px solid #aeb8c4;margin-top:6px;padding-top:3px;font-size:5.3pt;color:#333}
+ </style></head><body><main class="sheet">
+ <header class="top"><div class="brand"><div class="mark">PCM</div><div class="brandname">PCM 4.0<small>PLANEJAMENTO E CONTROLE DA MANUTENÇÃO</small></div></div><div class="doc-title"><span>ORDEM DE MANUTENÇÃO</span><strong>${numero}</strong></div></header>
+ <div class="meta"><span>DOCUMENTO DE CONTROLE DE SERVIÇO</span><span>EMISSÃO: ${dataBR(o.dataAbertura)} · STATUS: ${status}</span></div>
+ <section class="section"><h2>01 · IDENTIFICAÇÃO DA ORDEM</h2><div class="grid">
+ <div class="field"><span class="label">EQUIPAMENTO / TAG</span><span class="value">${val(o.equipamento)}</span></div><div class="field"><span class="label">SETOR / ÁREA</span><span class="value">${val(o.setor)}</span></div><div class="field"><span class="label">TIPO DE MANUTENÇÃO</span><span class="value">${val(o.tipo)}</span></div>
+ <div class="field"><span class="label">DATA DE ABERTURA</span><span class="value">${dataBR(o.dataAbertura)}</span></div><div class="field"><span class="label">DATA PROGRAMADA</span><span class="value">${dataBR(o.dataPrevista)}</span></div><div class="field"><span class="label">PRIORIDADE</span><span class="value">${val(o.prioridade)}</span></div>
+ <div class="field"><span class="label">SOLICITANTE</span><span class="value">${val(o.solicitante)}</span></div><div class="field"><span class="label">RESPONSÁVEL / EQUIPE</span><span class="value">${val(o.responsavel,'A DEFINIR')}</span></div><div class="field"><span class="label">HH PREVISTA PELO PCM</span><span class="value">${hhPrev}</span></div>
+ </div></section>
+ <section class="section"><h2>02 · ESCOPO DO SERVIÇO</h2><div class="textgrid">
+ <div class="textblock"><span class="label">DESCRIÇÃO DO SERVIÇO</span><span class="value">${val(o.descricao)}</span></div>
+ <div class="textblock"><span class="label">FALHA / NECESSIDADE IDENTIFICADA</span><span class="value">${val(o.falha,'NÃO INFORMADO')}</span></div>
+ <div class="textblock full"><span class="label">MATERIAIS / RECURSOS NECESSÁRIOS</span><span class="value">${val(o.materiais,'NÃO INFORMADO')}</span></div>
+ </div></section>
+ <section class="section"><h2>03 · APONTAMENTO DA EXECUÇÃO — PREENCHIMENTO MANUAL PELO TÉCNICO</h2>
+ <div class="instruction">PREENCHER À CANETA: ATIVIDADE EXECUTADA, NOME / CHAPA, DATA E HORA DE INÍCIO E TÉRMINO E OBSERVAÇÕES.</div>
+ <table class="table"><thead><tr><th style="width:20%">ATIVIDADE / ETAPA EXECUTADA</th><th style="width:17%">NOME / CHAPA</th><th style="width:13%">INÍCIO<br>DATA / HORA</th><th style="width:13%">TÉRMINO<br>DATA / HORA</th><th style="width:23%">OBSERVAÇÃO DA ATIVIDADE</th><th style="width:14%">ASSINATURA</th></tr></thead><tbody>${linhas}</tbody></table>
+ </section>
+ <section class="section"><h2>04 · DEVOLUÇÃO E ENCERRAMENTO — APONTAMENTO TRANSCRITO PELO PCM</h2>
+ <div class="closing">
+ <div class="field"><span class="label">NOME DO TÉCNICO</span><span class="value">${tecnico||'—'}</span></div>
+ <div class="field"><span class="label">CHAPA / MATRÍCULA</span><span class="value">${chapa||'—'}</span></div>
+ <div class="field"><span class="label">DATA E HORA DE INÍCIO</span><span class="value">${inicio}</span></div>
+ <div class="field"><span class="label">DATA E HORA DE TÉRMINO</span><span class="value">${fim}</span></div>
+ <div class="field"><span class="label">HH PREVISTA</span><span class="value">${hhPrev}</span></div>
+ <div class="field"><span class="label">HH REALIZADA / APONTADA</span><span class="value">${hhReal}</span></div>
+ <div class="field wide"><span class="label">OBSERVAÇÃO DA ATIVIDADE / TRANSCRIÇÃO</span><span class="value">${obs||'—'}</span></div>
+ <div class="field wide"><span class="label">SERVIÇO EXECUTADO / PENDÊNCIAS</span><span class="value">${exec||'—'}</span></div>
+ </div></section>
+ <div class="signatures"><div class="sig"><div class="line">RESPONSÁVEL PELA EXECUÇÃO</div><small>NOME / ASSINATURA / DATA</small></div><div class="sig"><div class="line">PCM — CONFERÊNCIA E ENCERRAMENTO</div><small>NOME / ASSINATURA / DATA</small></div><div class="sig"><div class="line">LIBERAÇÃO DA ÁREA / PRODUÇÃO</div><small>NOME / ASSINATURA / DATA</small></div></div>
+ <footer class="footer"><span>PCM 4.0 · CONTROLE DE MANUTENÇÃO</span><span>OM ${numero} · DOCUMENTO DE CONTROLE</span></footer>
+ </main><script>window.addEventListener('load',()=>{window.focus();window.print();});</script></body></html>`;
+ const w=window.open('','_blank','width=1000,height=800');
+ if(!w){alert('O navegador bloqueou a janela de impressão. Permita pop-ups para este arquivo e tente novamente.');return;}
+ w.document.open();w.document.write(html);w.document.close();
+}
+
+function exportarOrdensCSV(){const lista=lerOrdens();if(!lista.length){alert('Não existem ordens para exportar.');return;}const cols=['numero','dataAbertura','equipamento','setor','tipo','prioridade','solicitante','responsavel','status','dataPrevista','hhPrevista','hhRealizada','descricao','falha','materiais','execucao'];const csv='\uFEFF'+[cols.join(';'),...lista.map(o=>cols.map(k=>'"'+String(o[k]??'').replace(/"/g,'""')+'"').join(';'))].join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Ordens_Manutencao_PCM.csv';a.click();URL.revokeObjectURL(url);}
+
+// ==================== INICIALIZAÇÃO ====================
+document.addEventListener('DOMContentLoaded', () => {
+criarModalAlterar();
+verificarSessao();
+
+const anotacoesLista = document.getElementById('anotacoes-list');
+if (anotacoesLista) anotacoesLista.addEventListener('click', (e) => {
+const botao = e.target.closest('[data-editar-anotacao]');
+if (!botao) return;
+const id = Number(botao.dataset.editarAnotacao);
+const anotacao = lerListaLocalStorage(`pcm_anotacoes_${usuarioAtual}`).find(a => Number(a.id) === id);
+if (anotacao) abrirModalAlterar(id, anotacao.texto || '');
+});
+
+document.querySelectorAll('.nav-item').forEach(item => {
+item.addEventListener('click', (e) => {
+e.preventDefault();
+alternarPagina(item.dataset.page);
+});
+});
+
+const menuToggle = document.getElementById('menuToggle');
+const sidebar = document.getElementById('sidebar');
+if (menuToggle) {
+menuToggle.addEventListener('click', () => sidebar.classList.toggle('open'));
+}
+
+const btnSair = document.getElementById('btn-sair');
+if (btnSair) btnSair.addEventListener('click', () => sair());
+
+const verTodosBtn = document.getElementById('verTodosBtn');
+if (verTodosBtn) verTodosBtn.addEventListener('click', () => alternarPagina('historico'));
+
+const buscaGlobal = document.getElementById('busca-global-equipamento');
+if (buscaGlobal) buscaGlobal.addEventListener('keydown', (e) => {
+if (e.key === 'Enter') {
+const filtro = document.getElementById('filtro-equipamento');
+if (filtro) filtro.value = buscaGlobal.value;
+alternarPagina('historico'); exibirHistorico();
+}
+});
+
+const filtroEquip = document.getElementById('filtro-equipamento');
+const filtroData = document.getElementById('filtro-data');
+if (filtroEquip) filtroEquip.addEventListener('input', () => exibirHistorico());
+if (filtroData) filtroData.addEventListener('change', () => exibirHistorico());
+
+const importInput = document.getElementById('importar-historico');
+if (importInput) {
+importInput.addEventListener('change', (e) => {
+const file = e.target.files?.[0];
+if (!file) return;
+const reader = new FileReader();
+reader.onload = (evt) => {
+try {
+const dados = JSON.parse(evt.target.result);
+if (!Array.isArray(dados) || dados.length === 0 || !dados.every(registroHistoricoValido)) {
+throw new Error('Estrutura do arquivo não reconhecida.');
+}
+const atual = lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`);
+const porId = new Map(atual.map(item => [String(item.id), item]));
+dados.forEach(item => porId.set(String(item.id), item));
+const combinado = Array.from(porId.values()).sort((a,b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
+if (salvarLocalStorage(`historicoMetricas_${usuarioAtual}`, combinado)) {
+exibirHistorico(); atualizarDashboard(); alert(`${dados.length} registro(s) importado(s) ou atualizado(s).`);
+}
+} catch (err) { alert('Arquivo inválido ou incompatível. O histórico atual foi preservado.'); }
+finally { importInput.value = ''; }
+};
+reader.readAsText(file);
+});
+}
+});
