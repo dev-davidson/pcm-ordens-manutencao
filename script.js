@@ -81,6 +81,7 @@ atualizarDashboard();
 carregarAnotacoes();
 iniciarRelogio();
 iniciarHeaderRelogio();
+if(typeof atualizarBackupUI==='function')atualizarBackupUI();
 }
 
 function sair() {
@@ -1175,3 +1176,67 @@ reader.readAsText(file);
   sb.querySelectorAll('.nav-item').forEach(a=>a.addEventListener('click',close));
   window.addEventListener('resize',()=>{if(window.innerWidth>1024)close();});
 })();
+
+// ==================== BACKUP COMPLETO ====================
+function chaveBackupMeta(){return `pcm_backup_meta_${usuarioAtual}`;}
+function lerBackupMeta(){try{return JSON.parse(localStorage.getItem(chaveBackupMeta())||'{}')||{};}catch(e){return {};}}
+function salvarBackupMeta(m){localStorage.setItem(chaveBackupMeta(),JSON.stringify(m));}
+function fazerBackupCompleto(){
+  if(!usuarioAtual){alert('Entre no sistema para fazer backup.');return;}
+  const dados={app:'pcm-4.0-dashboard',versao:1,usuario:usuarioAtual,geradoEm:new Date().toISOString(),
+    ordens:lerOrdens(),
+    anotacoes:lerListaLocalStorage(`pcm_anotacoes_${usuarioAtual}`),
+    historico:lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`)};
+  const blob=new Blob([JSON.stringify(dados,null,2)],{type:'application/json;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');
+  a.href=url;a.download=`backup-pcm-${dataLocalISO()}.json`;a.click();URL.revokeObjectURL(url);
+  const m=lerBackupMeta();m.ultimoBackup=new Date().toISOString();delete m.adiarAte;salvarBackupMeta(m);
+  atualizarBackupUI();
+  alert(`Backup gerado com ${dados.ordens.length} ordens, ${dados.anotacoes.length} anotações e ${dados.historico.length} registros de histórico.`);
+}
+function restaurarBackupCompleto(event){
+  const file=event.target.files&&event.target.files[0];event.target.value='';
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    let dados;try{dados=JSON.parse(reader.result);}catch(e){alert('Arquivo inválido: não é um backup do PCM 4.0.');return;}
+    if(!dados||dados.app!=='pcm-4.0-dashboard'||!Array.isArray(dados.ordens)){alert('Arquivo inválido: não é um backup do PCM 4.0.');return;}
+    const juntar=confirm(`Backup de ${dados.usuario||'outro usuário'} com ${dados.ordens.length} ordens.\n\nOK = JUNTAR com os dados atuais\nCancelar = você escolhe na próxima pergunta`);
+    let modo='juntar';
+    if(!juntar){ if(confirm('Substituir TODOS os dados atuais pelos do backup?')) modo='substituir'; else return; }
+    const mesclar=(atuais,novos)=>{const ids=new Set(atuais.map(x=>x.id));return [...atuais,...novos.filter(x=>!ids.has(x.id))];};
+    const ordens=modo==='substituir'?dados.ordens:mesclar(lerOrdens(),dados.ordens);
+    const anot=modo==='substituir'?(dados.anotacoes||[]):mesclar(lerListaLocalStorage(`pcm_anotacoes_${usuarioAtual}`),dados.anotacoes||[]);
+    const hist=modo==='substituir'?(dados.historico||[]):mesclar(lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`),dados.historico||[]);
+    salvarOrdens(ordens);
+    salvarLocalStorage(`pcm_anotacoes_${usuarioAtual}`,anot);
+    salvarLocalStorage(`historicoMetricas_${usuarioAtual}`,hist);
+    if(typeof renderizarOrdens==='function')renderizarOrdens();
+    if(typeof carregarAnotacoes==='function')carregarAnotacoes();
+    if(typeof atualizarDashboard==='function')atualizarDashboard();
+    alert(`Backup restaurado (${modo}): agora são ${ordens.length} ordens, ${anot.length} anotações e ${hist.length} registros.`);
+  };
+  reader.readAsText(file);
+}
+function salvarIntervaloBackup(v){const m=lerBackupMeta();m.intervaloDias=Number(v);salvarBackupMeta(m);atualizarBackupUI();}
+function adiarBackup(){const m=lerBackupMeta();const d=new Date();d.setDate(d.getDate()+1);m.adiarAte=d.toISOString();salvarBackupMeta(m);atualizarBackupUI();}
+function atualizarBackupUI(){
+  const banner=document.getElementById('backup-banner');
+  const ultimoEl=document.getElementById('backup-ultimo');
+  const sel=document.getElementById('backup-intervalo');
+  if(!usuarioAtual){if(banner)banner.style.display='none';return;}
+  const m=lerBackupMeta();const intervalo=(m.intervaloDias===undefined?7:Number(m.intervaloDias));
+  if(sel)sel.value=String(intervalo);
+  if(ultimoEl)ultimoEl.textContent=m.ultimoBackup?new Date(m.ultimoBackup).toLocaleString('pt-BR'):'nunca';
+  if(!banner)return;
+  if(!intervalo){banner.style.display='none';return;}
+  const agora=Date.now();
+  if(m.adiarAte&&new Date(m.adiarAte).getTime()>agora){banner.style.display='none';return;}
+  const dias=m.ultimoBackup?Math.floor((agora-new Date(m.ultimoBackup).getTime())/86400000):null;
+  if(dias!==null&&dias<intervalo){banner.style.display='none';return;}
+  const texto=dias===null?'Você ainda não fez backup. Suas ordens estão só neste navegador.':`Faz ${dias} dia${dias===1?'':'s'} do seu último backup. Suas ordens estão só neste navegador.`;
+  banner.innerHTML=`<span>💾 ${texto}</span><span class="backup-acoes"><button class="btn btn-success btn-sm" onclick="fazerBackupCompleto()">Fazer backup agora</button><button class="btn btn-outline-secondary btn-sm" onclick="adiarBackup()">Lembrar amanhã</button></span>`;
+  banner.style.display='flex';
+}
+setInterval(atualizarBackupUI,60000);
+document.addEventListener('DOMContentLoaded',()=>setTimeout(atualizarBackupUI,500));

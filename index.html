@@ -127,6 +127,7 @@
 </div>
 </header>
 
+<div id="backup-banner" class="backup-banner" style="display:none"></div>
 <div class="pages">
 <!-- Página Dashboard -->
 <div id="page-dashboard" class="page active">
@@ -2059,6 +2060,20 @@ Desenvolvido por Davidson.
 <hr>
 <h3><i class="fas fa-database"></i> Gerenciamento de Dados</h3>
 <p>Total de registros no histórico: <strong id="total-registros">0</strong></p>
+<hr>
+<h3><i class="fas fa-save"></i> Backup completo</h3>
+<p>Último backup: <strong id="backup-ultimo">nunca</strong></p>
+<label for="backup-intervalo">Lembrar de fazer backup a cada:</label>
+<select id="backup-intervalo" class="form-control mb-2" onchange="salvarIntervaloBackup(this.value)">
+<option value="1">1 dia</option>
+<option value="7" selected>7 dias</option>
+<option value="15">15 dias</option>
+<option value="0">Desligado</option>
+</select>
+<button onclick="fazerBackupCompleto()" class="btn btn-success w-100">Fazer backup agora</button>
+<button onclick="document.getElementById('backup-arquivo').click()" class="btn btn-secondary w-100 mt-2">Restaurar backup</button>
+<input type="file" id="backup-arquivo" accept=".json,application/json" class="d-none" onchange="restaurarBackupCompleto(event)">
+<p class="text-muted mt-2"><small>O backup inclui ordens de manutenção, anotações e histórico de indicadores deste usuário.</small></p>
 <button onclick="exportarHistorico()" class="btn btn-primary w-100">Exportar todos os dados</button>
 <button onclick="atualizarInformacoes()" class="btn btn-danger w-100 mt-2">Limpar todo o histórico</button>
 <hr>
