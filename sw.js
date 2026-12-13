@@ -1,5 +1,5 @@
 /* PCM Pro — service worker (app instalável / offline) */
-const CACHE = 'pcm-pro-v1-20261213';
+const CACHE = 'pcm-pro-v2-20261213';
 const APP_SHELL = [
   './',
   './index.html',
@@ -13,10 +13,25 @@ const APP_SHELL = [
   './apple-touch-icon.png'
 ];
 
+// Bibliotecas de CDN usadas pela página: guardadas já na instalação para o
+// app abrir completo offline mesmo depois de um único acesso com internet.
+// É "best effort": se uma CDN falhar, a instalação do app não é bloqueada.
+const CDN_ASSETS = [
+  'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js',
+  'https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js',
+  'https://unpkg.com/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js',
+  'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css',
+  'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css',
+  'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/webfonts/fa-solid-900.woff2',
+  'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/webfonts/fa-regular-400.woff2',
+  'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/webfonts/fa-brands-400.woff2'
+];
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then((cache) => cache.addAll(APP_SHELL)
+        .then(() => Promise.allSettled(CDN_ASSETS.map((url) => cache.add(url)))))
       .then(() => self.skipWaiting())
   );
 });
