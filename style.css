@@ -1535,3 +1535,30 @@ label,
 .pwa-install-close{flex:0 0 auto;border:0;background:transparent;color:#cbd5e1;font-size:1.45rem;line-height:1;padding:6px;cursor:pointer}
 @media(max-width:480px){.pwa-install-banner{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));padding:10px 12px}.pwa-install-icon{width:42px;height:42px}.pwa-install-btn{padding:9px 12px}}
 @media print{.pwa-install-banner{display:none!important}}
+
+/* Correção iPhone/app instalado: cabeçalho abaixo da barra de status e sem corte lateral */
+.main-header{
+  padding-top:calc(12px + env(safe-area-inset-top));
+  padding-left:calc(24px + env(safe-area-inset-left));
+  padding-right:calc(24px + env(safe-area-inset-right));
+}
+.sidebar{padding-top:env(safe-area-inset-top)}
+.login-container{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.menu-toggle{color:#e5e7eb !important}
+@media(max-width:1024px){
+  html,body{max-width:100%;overflow-x:hidden}
+  .dashboard-container,.main-content,.pages,.page{width:100%;max-width:100%;min-width:0}
+  .main-header{padding-left:calc(16px + env(safe-area-inset-left));padding-right:calc(16px + env(safe-area-inset-right))}
+  .header-left{min-width:0}
+  .menu-toggle{display:inline-flex !important;align-items:center;justify-content:center;min-width:44px;min-height:44px;border:1px solid #30363d !important;border-radius:10px;background:#21262d !important;color:#f0f6fc !important;flex:0 0 auto}
+}
+@media(max-width:640px){
+  .pages{padding:16px}
+  .stats-grid,.om-stats{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:12px}
+  .stat-card,.om-stat{min-width:0;padding:14px;gap:10px}
+  .stat-icon{width:44px;height:44px;flex:0 0 44px}
+  .stat-info{min-width:0}
+  .stat-info h3{font-size:1.05rem;overflow-wrap:anywhere}
+  .stat-info p{font-size:.66rem;line-height:1.25;overflow-wrap:anywhere}
+  .chart-card,.recent-card,.form-section,.config-card,.documentacao-card{min-width:0;max-width:100%}
+}
