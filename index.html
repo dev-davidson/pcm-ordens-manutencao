@@ -18,7 +18,7 @@
 <script src="https://unpkg.com/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link rel="stylesheet" href="style.css?v=20261214b">
+<link rel="stylesheet" href="style.css?v=20261214c">
 </head>
 <body>
 
@@ -1939,7 +1939,7 @@ plt.show()
 <div id="page-dashboard-executivo" class="page">
 <div class="documentacao-card">
 <h3><i class="fas fa-chart-pie"></i> Dashboard Executivo PCM</h3>
-<p>Relatório executivo em PDF, estilo Power BI, gerado a partir da planilha de HH: KPIs de manutenção, backlog, aderência, eficiência, MTBF, MTTR, disponibilidade, gráficos e tabelas gerenciais.</p>
+<p>Relatório executivo em PDF, estilo Power BI, gerado a partir da planilha de HH: KPIs de manutenção, backlog, aderência, eficiência, MTBF, MTTR, disponibilidade, gráficos e tabelas gerenciais. A última página traz os valores prontos para copiar para a página Indicadores do PCM Pro.</p>
 <div class="agenda-desc"><strong>Entrada:</strong> Pasta1.xlsx, aba HH, conforme configurado no código.<br>
 <strong>Saída:</strong> PCM_Relatorio_Executivo.pdf<br>
 <strong>Requisitos:</strong> pandas, openpyxl, matplotlib e reportlab.<br>
@@ -2339,6 +2339,74 @@ story += [side,Spacer(1,4*mm),section(&#x27;SERVIÇOS MAIS FREQUENTES&#x27;)]
 serv_rows=[[str(nome)[:90],str(int(qtd))] for nome,qtd in top_servicos.head(15).items()]
 story += [make_table([&#x27;Descrição do serviço&#x27;,&#x27;Quantidade&#x27;],serv_rows,[225*mm,35*mm]),Spacer(1,3*mm),Paragraph(&#x27;Nota metodológica: os indicadores MTTR, MTBF e disponibilidade seguem as fórmulas e premissas configuradas no script de origem. Valide a referência de 720 horas, o critério de identificação de falhas e a capacidade semanal antes de utilizar os resultados como indicadores oficiais.&#x27;,styles[&#x27;SmallX&#x27;])]
 
+
+# ------------------------- VALORES PARA OS INDICADORES DO PCM PRO -------------------------
+# Página final acrescentada sem alterar as páginas anteriores do relatório.
+# Os valores abaixo seguem a mesma ordem dos campos da página Indicadores.
+tempo_operacao_min = HORAS_OPERACAO_REFERENCIA * 60
+total_paradas_mtbf = len(falhas)
+tempo_reparo_total_min = numero(duracoes_validas.sum() * 60) if len(duracoes_validas) else 0
+total_paradas_mttr = len(duracoes_validas)
+tempo_t_confiabilidade_min = HORAS_OPERACAO_REFERENCIA * 60
+confiabilidade = numero((2.718281828 ** (-HORAS_OPERACAO_REFERENCIA / mtbf) * 100) if mtbf &gt; 0 else 0)
+preventivas = df[df[&quot;Desc. Tipo Manut.&quot;].str.contains(&quot;PREVENTIVA&quot;, case=False, na=False)]
+preventiva_programada = len(preventivas)
+preventiva_realizada = int((preventivas[&quot;Status O.M&quot;].str.casefold() == &quot;finalizada&quot;).sum())
+fmp = percentual(preventiva_realizada, preventiva_programada)
+taxa_atraso = percentual(atrasadas, total_oms)
+mtbf_min = numero(mtbf * 60)
+mttr_min = numero(mttr * 60)
+
+def valor_copiar(v):
+    # Número puro, com ponto decimal, para digitar direto nos campos do PCM Pro.
+    return f&quot;{float(v):.2f}&quot;
+
+linhas_indicadores = [
+    [&quot;Equipamento&quot;, &quot;Geral - &quot; + periodo.replace(&quot;Período: &quot;, &quot;&quot;), &quot;O Dashboard é do período todo, não de um equipamento só.&quot;],
+    [&quot;Data&quot;, datas.max().strftime(&quot;%d/%m/%Y&quot;) if len(datas) else &quot;—&quot;, &quot;Última data de manutenção do período.&quot;],
+    [&quot;Tempo de Operação (min)&quot;, valor_copiar(tempo_operacao_min), &quot;720 horas de referência x 60.&quot;],
+    [&quot;Total de Paradas (MTBF)&quot;, str(total_paradas_mtbf), &quot;Quantidade de OMs corretivas.&quot;],
+    [&quot;Tempo de Reparo (min)&quot;, valor_copiar(tempo_reparo_total_min), &quot;Soma das durações válidas entre primeiro e último reporte.&quot;],
+    [&quot;Total de Paradas (MTTR)&quot;, str(total_paradas_mttr), &quot;Quantidade de durações válidas usadas no MTTR.&quot;],
+    [&quot;Tempo (t) para Confiabilidade&quot;, valor_copiar(tempo_t_confiabilidade_min), &quot;Fixado em 720 horas (43.200 min).&quot;],
+    [&quot;MTBF (min) - resultado&quot;, valor_copiar(mtbf_min), &quot;Conferência: o app calcula ao preencher os campos acima.&quot;],
+    [&quot;MTTR (min) - resultado&quot;, valor_copiar(mttr_min), &quot;Conferência: o app calcula ao preencher os campos acima.&quot;],
+    [&quot;Confiabilidade (%) - resultado&quot;, valor_copiar(confiabilidade), &quot;Para t = 720 horas.&quot;],
+    [&quot;Custo de Manutenção (R$)&quot;, &quot;Preencher manualmente&quot;, &quot;Não consta na planilha HH.&quot;],
+    [&quot;Valor do Ativo (R$)&quot;, &quot;Preencher manualmente&quot;, &quot;Não consta na planilha HH.&quot;],
+    [&quot;MTBF (min) - Disponibilidade&quot;, valor_copiar(mtbf_min), &quot;Preenchido pelo app a partir do MTBF.&quot;],
+    [&quot;MTBF + MTTR (min)&quot;, valor_copiar(mtbf_min + mttr_min), &quot;Preenchido pelo app a partir de MTBF e MTTR.&quot;],
+    [&quot;Disponibilidade Física (%) - resultado&quot;, valor_copiar(disp_fisica), &quot;MTBF / (MTBF + MTTR).&quot;],
+    [&quot;Preventiva Realizada&quot;, str(preventiva_realizada), &quot;Preventivas com status Finalizada.&quot;],
+    [&quot;Preventiva Programada&quot;, str(preventiva_programada), &quot;Total de preventivas no período.&quot;],
+    [&quot;FMP / % Cumprimento - resultado&quot;, valor_copiar(fmp), &quot;Preventiva realizada / programada.&quot;],
+    [&quot;HH Serviços Executados&quot;, valor_copiar(hh_real), &quot;HH real total do período.&quot;],
+    [&quot;HH Serviços Planejados&quot;, valor_copiar(hh_prev), &quot;HH previsto total do período.&quot;],
+    [&quot;% Cumprimento da Programação - resultado&quot;, valor_copiar(cumprimento), &quot;HH executada / HH planejada.&quot;],
+    [&quot;Carga Horária Total (horas)&quot;, valor_copiar(backlog_hh), &quot;HH prevista das OMs não finalizadas.&quot;],
+    [&quot;Capacidade Disponível (horas)&quot;, valor_copiar(CAPACIDADE_SEMANAL), &quot;Capacidade semanal configurada no código.&quot;],
+    [&quot;Backlog (semanas) - resultado&quot;, valor_copiar(backlog_semanas), &quot;Carga horária / capacidade semanal.&quot;],
+    [&quot;OS Atrasadas&quot;, str(atrasadas), &quot;Início depois da data programada.&quot;],
+    [&quot;Total de OS&quot;, str(total_oms), &quot;Total de OMs da planilha.&quot;],
+    [&quot;Taxa de Atraso (%) - resultado&quot;, valor_copiar(taxa_atraso), &quot;OS atrasadas / total de OS.&quot;],
+]
+
+story += [PageBreak(), section(&quot;VALORES PARA PREENCHER OS INDICADORES DO PCM PRO&quot;)]
+story += [Paragraph(&quot;Copie para a página &lt;b&gt;Indicadores&lt;/b&gt; do PCM Pro, na mesma ordem dos campos. Números com ponto decimal, como os campos aceitam. Linhas de resultado são conferência: o app calcula sozinho.&quot;, styles[&quot;SmallX&quot;]), Spacer(1, 3*mm)]
+estilo_celula = ParagraphStyle(&quot;CelulaIndicadores&quot;, parent=styles[&quot;SmallX&quot;], fontSize=7.5, leading=9)
+dados_indicadores = [[Paragraph(f&quot;&lt;b&gt;{h}&lt;/b&gt;&quot;, estilo_celula) for h in [&quot;Campo nos Indicadores&quot;, &quot;Valor para copiar&quot;, &quot;Observação&quot;]]]
+for linha in linhas_indicadores:
+    dados_indicadores.append([Paragraph(str(x).replace(&quot;&amp;&quot;, &quot;&amp;amp;&quot;), estilo_celula) for x in linha])
+tabela_indicadores = Table(dados_indicadores, colWidths=[72*mm, 52*mm, 136*mm], repeatRows=1, hAlign=&quot;LEFT&quot;)
+tabela_indicadores.setStyle(TableStyle([
+    (&quot;BACKGROUND&quot;, (0,0), (-1,0), NAVY), (&quot;TEXTCOLOR&quot;, (0,0), (-1,0), WHITE),
+    (&quot;ROWBACKGROUNDS&quot;, (0,1), (-1,-1), [WHITE, BG]), (&quot;GRID&quot;, (0,0), (-1,-1), .35, GRID),
+    (&quot;VALIGN&quot;, (0,0), (-1,-1), &quot;MIDDLE&quot;), (&quot;LEFTPADDING&quot;, (0,0), (-1,-1), 5),
+    (&quot;RIGHTPADDING&quot;, (0,0), (-1,-1), 5), (&quot;TOPPADDING&quot;, (0,0), (-1,-1), 2.2),
+    (&quot;BOTTOMPADDING&quot;, (0,0), (-1,-1), 2.2),
+]))
+story += [tabela_indicadores]
+
 doc=SimpleDocTemplate(ARQUIVO_SAIDA,pagesize=PAGE,rightMargin=10*mm,leftMargin=10*mm,topMargin=12*mm,bottomMargin=12*mm,title=&#x27;Central de Indicadores PCM | Davidson Oliveira&#x27;,author=&#x27;PCM&#x27;)
 doc.build(story,onFirstPage=header_footer,onLaterPages=header_footer)
 print(f&#x27;PDF gerado com sucesso: {Path(ARQUIVO_SAIDA).resolve()}&#x27;)
@@ -2515,7 +2583,7 @@ Desenvolvido por Davidson.
 </main>
 </div>
 
-<script src="script.js?v=20261214b"></script>
-<script src="pwa.js?v=20261214b"></script>
+<script src="script.js?v=20261214c"></script>
+<script src="pwa.js?v=20261214c"></script>
 </body>
 </html>
