@@ -1240,3 +1240,32 @@ function atualizarBackupUI(){
 }
 setInterval(atualizarBackupUI,60000);
 document.addEventListener('DOMContentLoaded',()=>setTimeout(atualizarBackupUI,500));
+
+// ==================== DASHBOARD EXECUTIVO (CÓDIGO PYTHON) ====================
+async function copiarCodigoDashboardExecutivo(){
+  const codigo=document.getElementById('codigo-dashboard-executivo');
+  if(!codigo)return;
+  try{
+    await navigator.clipboard.writeText(codigo.textContent);
+    alert('Código do Dashboard Executivo copiado.');
+  }catch(e){
+    const area=document.createElement('textarea');
+    area.value=codigo.textContent;
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand('copy');
+    area.remove();
+    alert('Código do Dashboard Executivo copiado.');
+  }
+}
+function baixarCodigoDashboardExecutivo(){
+  const codigo=document.getElementById('codigo-dashboard-executivo');
+  if(!codigo)return;
+  const blob=new Blob([codigo.textContent],{type:'text/x-python;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download='dashboard_executivo_pcm.py';
+  a.click();
+  URL.revokeObjectURL(url);
+}

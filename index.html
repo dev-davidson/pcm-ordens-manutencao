@@ -18,7 +18,7 @@
 <script src="https://unpkg.com/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link rel="stylesheet" href="style.css?v=20261213e">
+<link rel="stylesheet" href="style.css?v=20261214a">
 </head>
 <body>
 
@@ -104,6 +104,12 @@
 <a href="#" class="nav-item" data-page="codigos">
     <i class="fab fa-python"></i>
     <span>Códigos Python</span>
+</a>
+
+<!-- PÁGINA DASHBOARD EXECUTIVO -->
+<a href="#" class="nav-item" data-page="dashboard-executivo">
+    <i class="fas fa-chart-pie"></i>
+    <span>Dashboard Executivo</span>
 </a>
 
 </nav>
@@ -1928,6 +1934,420 @@ plt.show()
 </div>
 <!-- ----------------------------------------------------------------------------- -->
 
+
+<!-- PÁGINA DASHBOARD EXECUTIVO -->
+<div id="page-dashboard-executivo" class="page">
+<div class="documentacao-card">
+<h3><i class="fas fa-chart-pie"></i> Dashboard Executivo PCM</h3>
+<p>Relatório executivo em PDF, estilo Power BI, gerado a partir da planilha de HH: KPIs de manutenção, backlog, aderência, eficiência, MTBF, MTTR, disponibilidade, gráficos e tabelas gerenciais.</p>
+<div class="agenda-desc"><strong>Entrada:</strong> Pasta1.xlsx, aba HH, conforme configurado no código.<br>
+<strong>Saída:</strong> PCM_Relatorio_Executivo_LP.pdf<br>
+<strong>Requisitos:</strong> pandas, openpyxl, matplotlib e reportlab.<br>
+<strong>Instalação:</strong> pip install pandas openpyxl matplotlib reportlab</div>
+<div class="om-actions" style="margin-top:16px">
+<button type="button" class="btn btn-primary" onclick="copiarCodigoDashboardExecutivo()"><i class="fas fa-copy"></i> Copiar código</button>
+<button type="button" class="btn btn-outline-light" onclick="baixarCodigoDashboardExecutivo()"><i class="fas fa-download"></i> Baixar .py</button>
+</div>
+<pre class="codigo-python" id="codigo-dashboard-executivo"># ============================================================
+# DASHBOARD EXECUTIVO PCM - ESTILO POWER BI
+# Entrada : Pasta2.xlsx (aba &quot;HH&quot;)
+# Saída   : PCM_Relatorio_Executivo.pdf (relatório paginado e pronto para compartilhar)
+# Requisitos: pandas, openpyxl, matplotlib, reportlab
+# Instalação: pip install pandas openpyxl matplotlib reportlab
+# ============================================================
+
+import pandas as pd
+from datetime import datetime
+from pathlib import Path
+
+# ------------------------- CONFIGURAÇÕES -------------------------
+
+ARQUIVO_ENTRADA = &quot;Pasta1.xlsx&quot;
+ABA_ENTRADA = &quot;HH&quot;
+ARQUIVO_SAIDA = &quot;PCM_Relatorio_Executivo_LP.pdf&quot;
+
+# Ajuste conforme a capacidade real disponível da equipe.
+CAPACIDADE_SEMANAL = 200
+
+# Base usada no cálculo de MTBF e disponibilidade.
+# Mantenha 720 se a análise representar um mês de 30 dias.
+HORAS_OPERACAO_REFERENCIA = 720
+
+def numero(valor, casas=2):
+    try:
+        if pd.isna(valor): return 0.0
+        return round(float(valor), casas)
+    except (TypeError, ValueError):
+        return 0.0
+
+def percentual(parte, total):
+    return (parte / total * 100) if total else 0.0
+
+def normalizar_texto(serie):
+    return serie.fillna(&quot;Não informado&quot;).astype(str).str.strip()
+
+# ------------------------- LEITURA E VALIDAÇÃO -------------------------
+
+caminho = Path(ARQUIVO_ENTRADA)
+if not caminho.exists():
+    raise FileNotFoundError(
+        f&quot;Não encontrei &#x27;{ARQUIVO_ENTRADA}&#x27;. &quot;
+        &quot;Coloque o arquivo na mesma pasta deste script.&quot;
+    )
+
+df = pd.read_excel(caminho, sheet_name=ABA_ENTRADA)
+
+colunas_obrigatorias = [
+    &quot;Status O.M&quot;, &quot;HXH Total Prev.&quot;, &quot;HXH Total Real&quot;, &quot;O.M&quot;,
+    &quot;Dt Manut.&quot;, &quot;Primeiro Reporte&quot;, &quot;Ultimo Reporte&quot;, &quot;Plano&quot;,
+    &quot;Desc. Tipo Manut.&quot;, &quot;Desc. Planejador&quot;, &quot;Equipe&quot;,
+    &quot;Intervenção&quot;, &quot;Desc. Manutenção&quot;
+]
+faltantes = [c for c in colunas_obrigatorias if c not in df.columns]
+if faltantes:
+    raise ValueError(&quot;Colunas não encontradas na aba HH: &quot; + &quot;, &quot;.join(faltantes))
+
+# Converte datas e números de forma segura.
+for col in [&quot;Dt Manut.&quot;, &quot;Primeiro Reporte&quot;, &quot;Ultimo Reporte&quot;]:
+    df[col] = pd.to_datetime(df[col], errors=&quot;coerce&quot;)
+
+for col in [&quot;HXH Total Prev.&quot;, &quot;HXH Total Real&quot;]:
+    df[col] = pd.to_numeric(df[col], errors=&quot;coerce&quot;).fillna(0)
+
+for col in [&quot;Status O.M&quot;, &quot;Plano&quot;, &quot;Desc. Tipo Manut.&quot;,
+            &quot;Desc. Planejador&quot;, &quot;Equipe&quot;, &quot;Intervenção&quot;, &quot;Desc. Manutenção&quot;]:
+    df[col] = normalizar_texto(df[col])
+
+df[&quot;Desvio HH&quot;] = df[&quot;HXH Total Real&quot;] - df[&quot;HXH Total Prev.&quot;]
+
+# ------------------------- INDICADORES GERAIS -------------------------
+
+total_oms = len(df)
+finalizadas = int((df[&quot;Status O.M&quot;].str.casefold() == &quot;finalizada&quot;).sum())
+abertas = df[df[&quot;Status O.M&quot;].str.casefold() != &quot;finalizada&quot;].copy()
+
+backlog_qtd = len(abertas)
+backlog_hh = numero(abertas[&quot;HXH Total Prev.&quot;].sum())
+backlog_semanas = backlog_hh / CAPACIDADE_SEMANAL if CAPACIDADE_SEMANAL &gt; 0 else 0
+
+hh_prev = numero(df[&quot;HXH Total Prev.&quot;].sum())
+hh_real = numero(df[&quot;HXH Total Real&quot;].sum())
+desvio_hh = hh_real - hh_prev
+
+# Mantém as duas leituras presentes no código original:
+# eficiência = HH previsto / HH real; cumprimento = HH real / HH previsto.
+eficiencia = (hh_prev / hh_real * 100) if hh_real &gt; 0 else 0
+cumprimento = (hh_real / hh_prev * 100) if hh_prev &gt; 0 else 0
+
+status = df[&quot;Status O.M&quot;].value_counts()
+status_perc = df[&quot;Status O.M&quot;].value_counts(normalize=True).mul(100)
+
+# ------------------------- PROGRAMAÇÃO E ATRASOS -------------------------
+
+validas = df.dropna(subset=[&quot;Dt Manut.&quot;, &quot;Primeiro Reporte&quot;]).copy()
+validas[&quot;Atraso_Inicio_Dias&quot;] = (
+    validas[&quot;Primeiro Reporte&quot;].dt.normalize()
+    - validas[&quot;Dt Manut.&quot;].dt.normalize()
+).dt.days
+
+no_prazo = int((validas[&quot;Atraso_Inicio_Dias&quot;] &lt;= 0).sum())
+atrasadas = int((validas[&quot;Atraso_Inicio_Dias&quot;] &gt; 0).sum())
+aderencia_prazo = percentual(no_prazo, len(validas))
+
+top15_atrasadas = (
+    validas[validas[&quot;Atraso_Inicio_Dias&quot;] &gt; 0]
+    .sort_values(&quot;Atraso_Inicio_Dias&quot;, ascending=False)
+    .head(15)
+)
+
+top20_desvios = df.sort_values(&quot;Desvio HH&quot;, ascending=False).head(20)
+top20_hh = df.sort_values(&quot;HXH Total Real&quot;, ascending=False).head(20)
+
+# ------------------------- HH POR DIA -------------------------
+
+hh_dia = df.dropna(subset=[&quot;Dt Manut.&quot;]).groupby(&quot;Dt Manut.&quot;)[&quot;HXH Total Real&quot;].sum()
+media_hh_dia = numero(hh_dia.mean()) if len(hh_dia) else 0
+dia_pico = hh_dia.idxmax() if len(hh_dia) else None
+hh_pico = numero(hh_dia.max()) if len(hh_dia) else 0
+dia_menor = hh_dia.idxmin() if len(hh_dia) else None
+hh_menor = numero(hh_dia.min()) if len(hh_dia) else 0
+
+# ------------------------- AGRUPAMENTOS -------------------------
+
+resumo_plano = (
+    df.groupby(&quot;Plano&quot;, dropna=False)
+    .agg(Qtd_OMs=(&quot;O.M&quot;, &quot;count&quot;),
+         HH_Prev=(&quot;HXH Total Prev.&quot;, &quot;sum&quot;),
+         HH_Real=(&quot;HXH Total Real&quot;, &quot;sum&quot;))
+    .sort_values(&quot;HH_Real&quot;, ascending=False)
+)
+resumo_plano[&quot;Desvio&quot;] = resumo_plano[&quot;HH_Real&quot;] - resumo_plano[&quot;HH_Prev&quot;]
+
+resumo_tipo = (
+    df.groupby(&quot;Desc. Tipo Manut.&quot;, dropna=False)
+    .agg(Qtd=(&quot;O.M&quot;, &quot;count&quot;),
+         HH_Real=(&quot;HXH Total Real&quot;, &quot;sum&quot;),
+         HH_Prev=(&quot;HXH Total Prev.&quot;, &quot;sum&quot;))
+    .sort_values(&quot;HH_Real&quot;, ascending=False)
+)
+resumo_tipo[&quot;Percentual&quot;] = resumo_tipo[&quot;HH_Real&quot;].apply(
+    lambda x: percentual(x, resumo_tipo[&quot;HH_Real&quot;].sum())
+)
+
+resumo_equipe = (
+    df.groupby(&quot;Equipe&quot;, dropna=False)
+    .agg(Qtd_OMs=(&quot;O.M&quot;, &quot;count&quot;),
+         HH_Total=(&quot;HXH Total Real&quot;, &quot;sum&quot;),
+         HH_Medio=(&quot;HXH Total Real&quot;, &quot;mean&quot;))
+    .sort_values(&quot;HH_Total&quot;, ascending=False)
+)
+
+resumo_planejador = (
+    df.groupby(&quot;Desc. Planejador&quot;, dropna=False)
+    .agg(Qtd_OMs=(&quot;O.M&quot;, &quot;count&quot;),
+         HH_Total=(&quot;HXH Total Real&quot;, &quot;sum&quot;),
+         HH_Medio=(&quot;HXH Total Real&quot;, &quot;mean&quot;))
+    .sort_values(&quot;HH_Total&quot;, ascending=False)
+)
+
+top_servicos = df[&quot;Desc. Manutenção&quot;].value_counts().head(20)
+
+# ------------------------- MTTR, MTBF E DISPONIBILIDADE -------------------------
+
+rep = df.dropna(subset=[&quot;Primeiro Reporte&quot;, &quot;Ultimo Reporte&quot;]).copy()
+rep[&quot;Duracao_h&quot;] = (
+    rep[&quot;Ultimo Reporte&quot;] - rep[&quot;Primeiro Reporte&quot;]
+).dt.total_seconds() / 3600
+
+duracoes_validas = rep.loc[rep[&quot;Duracao_h&quot;] &gt; 0, &quot;Duracao_h&quot;]
+mttr = numero(duracoes_validas.mean()) if len(duracoes_validas) else 0
+
+falhas = df[
+    df[&quot;Desc. Tipo Manut.&quot;].str.contains(&quot;CORRET&quot;, case=False, na=False)
+]
+mtbf = (
+    HORAS_OPERACAO_REFERENCIA / len(falhas)
+    if len(falhas) &gt; 0 else 0
+)
+
+# Fórmula preservada do script enviado: MTBF / (MTBF + MTTR).
+disp_fisica = (
+    mtbf / (mtbf + mttr) * 100
+    if (mtbf + mttr) &gt; 0 else 0
+)
+
+horas_totais = HORAS_OPERACAO_REFERENCIA
+horas_paradas = numero(
+    df.loc[df[&quot;Intervenção&quot;].str.upper() == &quot;PARADO&quot;, &quot;HXH Total Real&quot;].sum()
+)
+disp_operacional = (
+    (horas_totais - horas_paradas) / horas_totais * 100
+    if horas_totais &gt; 0 else 0
+)
+
+parado_func = (
+    df.groupby(&quot;Intervenção&quot;, dropna=False)
+    .agg(OMs=(&quot;O.M&quot;, &quot;count&quot;), HH=(&quot;HXH Total Real&quot;, &quot;sum&quot;))
+)
+parado_func[&quot;Perc_OM&quot;] = parado_func[&quot;OMs&quot;].apply(
+    lambda x: percentual(x, parado_func[&quot;OMs&quot;].sum())
+)
+parado_func[&quot;Perc_HH&quot;] = parado_func[&quot;HH&quot;].apply(
+    lambda x: percentual(x, parado_func[&quot;HH&quot;].sum())
+)
+
+maquina_parada = int((df[&quot;Intervenção&quot;].str.upper() == &quot;PARADO&quot;).sum())
+percent_parada = percentual(maquina_parada, total_oms)
+
+resumo_tipo_exec = (
+    df.groupby(&quot;Desc. Tipo Manut.&quot;, dropna=False)
+    .agg(Qtd_OMs=(&quot;O.M&quot;, &quot;count&quot;), HH_Real=(&quot;HXH Total Real&quot;, &quot;sum&quot;))
+    .sort_values(&quot;HH_Real&quot;, ascending=False)
+)
+resumo_tipo_exec[&quot;Perc_OM&quot;] = resumo_tipo_exec[&quot;Qtd_OMs&quot;].apply(
+    lambda x: percentual(x, total_oms)
+)
+resumo_tipo_exec[&quot;Perc_HH&quot;] = resumo_tipo_exec[&quot;HH_Real&quot;].apply(
+    lambda x: percentual(x, hh_real)
+)
+
+estrategias = {}
+for termo in [&quot;PREVENTIVA&quot;, &quot;CORRETIVA&quot;, &quot;PREDITIVA&quot;, &quot;INSPECAO&quot;, &quot;LUBRIFICACAO&quot;]:
+    sub = df[df[&quot;Desc. Tipo Manut.&quot;].str.contains(termo, case=False, na=False)]
+    estrategias[termo] = (len(sub), numero(sub[&quot;HXH Total Real&quot;].sum()))
+
+# ------------------------- GERAÇÃO DO PDF -------------------------
+import matplotlib
+matplotlib.use(&quot;Agg&quot;)
+import matplotlib.pyplot as plt
+from io import BytesIO
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_LEFT, TA_CENTER
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import mm
+from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, Table,
+    TableStyle, Image, PageBreak, KeepTogether)
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfbase import pdfmetrics
+
+NAVY = colors.HexColor(&quot;#67A6F9&quot;)
+BLUE = colors.HexColor(&#x27;#1F4E78&#x27;)
+TEAL = colors.HexColor(&#x27;#13A89E&#x27;)
+BG = colors.HexColor(&#x27;#F3F6FA&#x27;)
+TEXT = colors.HexColor(&#x27;#243447&#x27;)
+MUTED = colors.HexColor(&#x27;#64748B&#x27;)
+GRID = colors.HexColor(&#x27;#D9E2EC&#x27;)
+WHITE = colors.white
+
+PAGE = landscape(A4)
+W, H = PAGE
+styles = getSampleStyleSheet()
+styles.add(ParagraphStyle(name=&#x27;CoverTitle&#x27;, parent=styles[&#x27;Title&#x27;], fontName=&#x27;Helvetica-Bold&#x27;, fontSize=23, leading=27, textColor=WHITE, alignment=TA_LEFT, spaceAfter=2))
+styles.add(ParagraphStyle(name=&#x27;Sub&#x27;, parent=styles[&#x27;Normal&#x27;], fontSize=9, leading=12, textColor=colors.HexColor(&#x27;#DCE6F1&#x27;)))
+styles.add(ParagraphStyle(name=&#x27;SectionX&#x27;, parent=styles[&#x27;Heading2&#x27;], fontName=&#x27;Helvetica-Bold&#x27;, fontSize=12, leading=15, textColor=NAVY, spaceBefore=5, spaceAfter=6))
+styles.add(ParagraphStyle(name=&#x27;SmallX&#x27;, parent=styles[&#x27;Normal&#x27;], fontSize=8, leading=10, textColor=TEXT))
+styles.add(ParagraphStyle(name=&#x27;KLabel&#x27;, parent=styles[&#x27;Normal&#x27;], fontSize=7.5, leading=9, textColor=MUTED, alignment=TA_CENTER))
+styles.add(ParagraphStyle(name=&#x27;KValue&#x27;, parent=styles[&#x27;Normal&#x27;], fontName=&#x27;Helvetica-Bold&#x27;, fontSize=17, leading=20, textColor=NAVY, alignment=TA_CENTER))
+
+
+def fmt_num(v, casas=2):
+    return f&quot;{v:,.{casas}f}&quot;.replace(&#x27;,&#x27;, &#x27;X&#x27;).replace(&#x27;.&#x27;, &#x27;,&#x27;).replace(&#x27;X&#x27;, &#x27;.&#x27;)
+def fmt_pct(v): return fmt_num(v,1) + &#x27;%&#x27;
+def fmt_date(v): return v.strftime(&#x27;%d/%m/%Y&#x27;) if v is not None and pd.notna(v) else &#x27;—&#x27;
+def para(v): return Paragraph(str(v).replace(&#x27;&amp;&#x27;,&#x27;&amp;amp;&#x27;).replace(&#x27;&lt;&#x27;,&#x27;&amp;lt;&#x27;).replace(&#x27;&gt;&#x27;,&#x27;&amp;gt;&#x27;), styles[&#x27;SmallX&#x27;])
+
+def chart_image(kind, title, labels, values, xlabel=&#x27;&#x27;, ylabel=&#x27;&#x27;, horizontal=False, percent=False):
+    fig, ax = plt.subplots(figsize=(6.0, 2.5), dpi=160)
+    if kind == &#x27;donut&#x27;:
+        if sum(values) &gt; 0:
+            wedges, _ = ax.pie(values, startangle=90, counterclock=False, wedgeprops=dict(width=.42), labels=None)
+            ax.legend(wedges, [f&#x27;{l}: {v:,.0f} ({v/sum(values)*100:.1f}%)&#x27; for l,v in zip(labels,values)], loc=&#x27;center left&#x27;, bbox_to_anchor=(.92,.5), fontsize=7, frameon=False)
+        ax.set_aspect(&#x27;equal&#x27;)
+    elif horizontal:
+        ax.barh(labels[::-1], values[::-1])
+        ax.set_xlabel(xlabel, fontsize=8)
+        ax.tick_params(axis=&#x27;y&#x27;, labelsize=7)
+        ax.tick_params(axis=&#x27;x&#x27;, labelsize=7)
+        ax.grid(axis=&#x27;x&#x27;, alpha=.22)
+        for i,v in enumerate(values[::-1]): ax.text(v, i, f&#x27; {v:,.1f}&#x27;.replace(&#x27;,&#x27;, &#x27;X&#x27;).replace(&#x27;.&#x27;, &#x27;,&#x27;).replace(&#x27;X&#x27;,&#x27;.&#x27;), va=&#x27;center&#x27;, fontsize=7)
+    else:
+        ax.bar(labels, values)
+        ax.set_ylabel(ylabel, fontsize=8)
+        ax.tick_params(axis=&#x27;x&#x27;, labelsize=8)
+        ax.tick_params(axis=&#x27;y&#x27;, labelsize=7)
+        ax.grid(axis=&#x27;y&#x27;, alpha=.22)
+        for i,v in enumerate(values): ax.text(i, v, f&#x27;{v:,.1f}&#x27;.replace(&#x27;,&#x27;, &#x27;X&#x27;).replace(&#x27;.&#x27;, &#x27;,&#x27;).replace(&#x27;X&#x27;,&#x27;.&#x27;), ha=&#x27;center&#x27;, va=&#x27;bottom&#x27;, fontsize=7)
+    ax.set_title(title, fontsize=10, fontweight=&#x27;bold&#x27;, loc=&#x27;left&#x27;, pad=8)
+    for sp in [&#x27;top&#x27;,&#x27;right&#x27;]: ax.spines[sp].set_visible(False)
+    fig.tight_layout()
+    b=BytesIO(); fig.savefig(b, format=&#x27;png&#x27;, bbox_inches=&#x27;tight&#x27;, facecolor=&#x27;white&#x27;); plt.close(fig); b.seek(0)
+    return Image(b, width=86*mm, height=39*mm)
+
+def section(title): return Paragraph(title, styles[&#x27;SectionX&#x27;])
+
+def make_table(headers, rows, widths, font=7.5):
+    data=[[Paragraph(f&#x27;&lt;b&gt;{h}&lt;/b&gt;&#x27;, styles[&#x27;SmallX&#x27;]) for h in headers]]
+    for row in rows: data.append([para(x) for x in row])
+    t=Table(data, colWidths=widths, repeatRows=1, hAlign=&#x27;LEFT&#x27;)
+    t.setStyle(TableStyle([
+        (&#x27;BACKGROUND&#x27;,(0,0),(-1,0),NAVY),(&#x27;TEXTCOLOR&#x27;,(0,0),(-1,0),WHITE),
+        (&#x27;ROWBACKGROUNDS&#x27;,(0,1),(-1,-1),[WHITE,BG]),(&#x27;GRID&#x27;,(0,0),(-1,-1),.35,GRID),
+        (&#x27;VALIGN&#x27;,(0,0),(-1,-1),&#x27;MIDDLE&#x27;),(&#x27;LEFTPADDING&#x27;,(0,0),(-1,-1),5),
+        (&#x27;RIGHTPADDING&#x27;,(0,0),(-1,-1),5),(&#x27;TOPPADDING&#x27;,(0,0),(-1,-1),4),(&#x27;BOTTOMPADDING&#x27;,(0,0),(-1,-1),4),
+    ]))
+    return t
+
+def header_footer(canvas, doc):
+    canvas.saveState()
+    canvas.setFillColor(NAVY); canvas.rect(0,H-8*mm,W,8*mm,fill=1,stroke=0)
+    canvas.setFont(&#x27;Helvetica&#x27;,7); canvas.setFillColor(MUTED)
+    canvas.drawString(12*mm,6*mm,&#x27;PAINEL DE PERFORMANCE DA MANUTENÇÃO | PCM&#x27;)
+    canvas.drawRightString(W-12*mm,6*mm,f&#x27;Página {doc.page}&#x27;)
+    canvas.restoreState()
+
+periodo = &#x27;Período não identificado&#x27;
+datas=df[&#x27;Dt Manut.&#x27;].dropna()
+if len(datas): periodo=f&#x27;Período: {datas.min():%d/%m/%Y} a {datas.max():%d/%m/%Y}&#x27;
+
+story=[]
+# Capa / visão executiva
+hero=Table([[Paragraph(&#x27;PAINEL DE PERFORMANCE DA MANUTENÇÃO | PCM 4.0&#x27;,styles[&#x27;CoverTitle&#x27;]), Paragraph(f&#x27;{periodo}&lt;br/&gt;Gerado em: {datetime.now():%d/%m/%Y %H:%M}&#x27;,styles[&#x27;Sub&#x27;])]], colWidths=[150*mm,120*mm], rowHeights=[22*mm])
+hero.setStyle(TableStyle([(&#x27;BACKGROUND&#x27;,(0,0),(-1,-1),NAVY),(&#x27;VALIGN&#x27;,(0,0),(-1,-1),&#x27;MIDDLE&#x27;),(&#x27;LEFTPADDING&#x27;,(0,0),(-1,-1),10),(&#x27;RIGHTPADDING&#x27;,(0,0),(-1,-1),10)]))
+story += [hero, Spacer(1,5*mm)]
+
+kpis=[
+ (&#x27;TOTAL DE OMs&#x27;,f&#x27;{total_oms:,}&#x27;.replace(&#x27;,&#x27;,&#x27;.&#x27;)),(&#x27;BACKLOG | OMs&#x27;,f&#x27;{backlog_qtd:,}&#x27;.replace(&#x27;,&#x27;,&#x27;.&#x27;)),
+ (&#x27;HH PREVISTO&#x27;,fmt_num(hh_prev)),(&#x27;HH REALIZADO&#x27;,fmt_num(hh_real)),(&#x27;DESVIO HH&#x27;,fmt_num(desvio_hh)),
+ (&#x27;CUMPRIMENTO&#x27;,fmt_pct(cumprimento)),(&#x27;ADERÊNCIA&#x27;,fmt_pct(aderencia_prazo)),(&#x27;EFICIÊNCIA&#x27;,fmt_pct(eficiencia))]
+kt=Table([[Paragraph(a,styles[&#x27;KLabel&#x27;]) for a,b in kpis],[Paragraph(b,styles[&#x27;KValue&#x27;]) for a,b in kpis]], colWidths=[W/8-3*mm]*8, rowHeights=[8*mm,13*mm])
+kt.setStyle(TableStyle([(&#x27;BACKGROUND&#x27;,(0,0),(-1,-1),BG),(&#x27;BOX&#x27;,(0,0),(-1,-1),.5,GRID),(&#x27;INNERGRID&#x27;,(0,0),(-1,-1),.4,GRID),(&#x27;VALIGN&#x27;,(0,0),(-1,-1),&#x27;MIDDLE&#x27;),(&#x27;LEFTPADDING&#x27;,(0,0),(-1,-1),2),(&#x27;RIGHTPADDING&#x27;,(0,0),(-1,-1),2)]))
+story += [kt, Spacer(1,4*mm)]
+
+kpis2=[(&#x27;MTTR&#x27;,fmt_num(mttr)+&#x27; h&#x27;),(&#x27;MTBF&#x27;,fmt_num(mtbf)+&#x27; h&#x27;),(&#x27;DISP. FÍSICA&#x27;,fmt_pct(disp_fisica)),(&#x27;DISP. OPERACIONAL&#x27;,fmt_pct(disp_operacional)),(&#x27;OMs ATRASADAS&#x27;,str(atrasadas)),(&#x27;OMs NO PRAZO&#x27;,str(no_prazo)),(&#x27;OMs FINALIZADAS&#x27;,str(finalizadas)),(&#x27;BACKLOG (SEMANAS)&#x27;,fmt_num(backlog_semanas))]
+kt2=Table([[Paragraph(a,styles[&#x27;KLabel&#x27;]) for a,b in kpis2],[Paragraph(b,styles[&#x27;KValue&#x27;]) for a,b in kpis2]], colWidths=[W/8-3*mm]*8, rowHeights=[8*mm,13*mm])
+kt2.setStyle(TableStyle([(&#x27;BACKGROUND&#x27;,(0,0),(-1,-1),WHITE),(&#x27;BOX&#x27;,(0,0),(-1,-1),.5,GRID),(&#x27;INNERGRID&#x27;,(0,0),(-1,-1),.4,GRID),(&#x27;VALIGN&#x27;,(0,0),(-1,-1),&#x27;MIDDLE&#x27;)]))
+story += [kt2, Spacer(1,4*mm), section(&#x27;VISÃO GERAL DA MANUTENÇÃO&#x27;)]
+
+status_labels=list(status.index.astype(str)); status_vals=[int(x) for x in status.values]
+interv_labels=list(parado_func.index.astype(str)); interv_vals=[int(x) for x in parado_func[&#x27;OMs&#x27;].values]
+figs=[chart_image(&#x27;donut&#x27;,&#x27;Status das OMs&#x27;,status_labels,status_vals), chart_image(&#x27;bar&#x27;,&#x27;HH previsto x realizado&#x27;,[&#x27;Previsto&#x27;,&#x27;Realizado&#x27;],[hh_prev,hh_real],ylabel=&#x27;Horas-homem (HH)&#x27;), chart_image(&#x27;donut&#x27;,&#x27;Distribuição: máquina parada x funcionando&#x27;,interv_labels,interv_vals)]
+row=Table([[x for x in figs]], colWidths=[W/3-8*mm]*3)
+row.setStyle(TableStyle([(&#x27;VALIGN&#x27;,(0,0),(-1,-1),&#x27;MIDDLE&#x27;),(&#x27;LEFTPADDING&#x27;,(0,0),(-1,-1),2),(&#x27;RIGHTPADDING&#x27;,(0,0),(-1,-1),2)]))
+story += [row, PageBreak()]
+
+# Página 2 - distribuição e tendências
+story += [section(&#x27;ANÁLISE DA CARGA DE MANUTENÇÃO&#x27;)]
+tipo_labels=[str(x)[:38] for x in resumo_tipo.head(8).index]
+tipo_vals=[float(x) for x in resumo_tipo.head(8)[&#x27;HH_Real&#x27;]]
+plano_labels=[str(x)[:26] for x in resumo_plano.head(8).index]
+plano_vals=[float(x) for x in resumo_plano.head(8)[&#x27;HH_Real&#x27;]]
+dia_labels=[x.strftime(&#x27;%d/%m&#x27;) for x in hh_dia.sort_index().index]
+dia_vals=[float(x) for x in hh_dia.sort_index().values]
+charts=[chart_image(&#x27;bar&#x27;,&#x27;HH realizado por tipo de manutenção&#x27;,tipo_labels,tipo_vals,xlabel=&#x27;HH realizado&#x27;,horizontal=True), chart_image(&#x27;bar&#x27;,&#x27;HH realizado por plano&#x27;,plano_labels,plano_vals,xlabel=&#x27;HH realizado&#x27;,horizontal=True)]
+if len(dia_vals)&gt;0:
+    # Limita os rótulos a intervalos para manter legibilidade, sem excluir dados do gráfico.
+    fig,ax=plt.subplots(figsize=(7.2,2.5),dpi=160); ax.plot(range(len(dia_vals)),dia_vals,marker=&#x27;o&#x27;,linewidth=1.5)
+    ax.set_title(&#x27;Comportamento diário de HH realizado&#x27;,fontsize=10,fontweight=&#x27;bold&#x27;,loc=&#x27;left&#x27;); ax.set_ylabel(&#x27;HH&#x27;); ax.set_xlabel(&#x27;Data&#x27;)
+    step=max(1,len(dia_labels)//10); ax.set_xticks(range(0,len(dia_labels),step)); ax.set_xticklabels([dia_labels[i] for i in range(0,len(dia_labels),step)],rotation=0,fontsize=7)
+    ax.grid(alpha=.22); [ax.spines[s].set_visible(False) for s in [&#x27;top&#x27;,&#x27;right&#x27;]]
+    b=BytesIO(); fig.tight_layout(); fig.savefig(b,format=&#x27;png&#x27;,bbox_inches=&#x27;tight&#x27;); plt.close(fig); b.seek(0); charts.append(Image(b,width=178*mm,height=48*mm))
+else: charts.append(Paragraph(&#x27;Sem datas válidas para montar a tendência diária.&#x27;,styles[&#x27;SmallX&#x27;]))
+chartgrid=Table([[charts[0],charts[1]],[charts[2],Paragraph(f&#x27;&lt;b&gt;Resumo do período&lt;/b&gt;&lt;br/&gt;Média diária de HH: {fmt_num(media_hh_dia)}&lt;br/&gt;Dia de pico: {fmt_date(dia_pico)} ({fmt_num(hh_pico)} HH)&lt;br/&gt;Dia de menor volume: {fmt_date(dia_menor)} ({fmt_num(hh_menor)} HH)&#x27;,styles[&#x27;SmallX&#x27;])]], colWidths=[W/2-12*mm,W/2-12*mm])
+chartgrid.setStyle(TableStyle([(&#x27;VALIGN&#x27;,(0,0),(-1,-1),&#x27;MIDDLE&#x27;),(&#x27;BOX&#x27;,(0,0),(-1,-1),.4,GRID),(&#x27;INNERGRID&#x27;,(0,0),(-1,-1),.4,GRID),(&#x27;BACKGROUND&#x27;,(0,0),(-1,-1),WHITE),(&#x27;LEFTPADDING&#x27;,(0,0),(-1,-1),5),(&#x27;RIGHTPADDING&#x27;,(0,0),(-1,-1),5),(&#x27;TOPPADDING&#x27;,(0,0),(-1,-1),5),(&#x27;BOTTOMPADDING&#x27;,(0,0),(-1,-1),5)]))
+story += [chartgrid, Spacer(1,4*mm), section(&#x27;RESUMO POR ESTRATÉGIA&#x27;)]
+stratrows=[[k, str(v[0]), fmt_num(v[1])] for k,v in estrategias.items()]
+story += [make_table([&#x27;Estratégia&#x27;,&#x27;Quantidade de OMs&#x27;,&#x27;HH realizado&#x27;],stratrows,[75*mm,75*mm,75*mm]), PageBreak()]
+
+# Página 3 - pontos de atenção e tabelas gerenciais
+story += [section(&#x27;PONTOS DE ATENÇÃO | PROGRAMAÇÃO E DESVIOS&#x27;)]
+late_rows=[]
+for _,r in top15_atrasadas.iterrows():
+    late_rows.append([str(r[&#x27;O.M&#x27;]),str(r[&#x27;Desc. Manutenção&#x27;])[:58],str(r[&#x27;Plano&#x27;]),str(int(r[&#x27;Atraso_Inicio_Dias&#x27;]))])
+if not late_rows: late_rows=[[&#x27;—&#x27;,&#x27;Nenhuma OM atrasada identificada&#x27;,&#x27;—&#x27;,&#x27;—&#x27;]]
+story += [Paragraph(&#x27;&lt;b&gt;Top 15 OMs atrasadas&lt;/b&gt;&#x27;,styles[&#x27;SmallX&#x27;]),make_table([&#x27;O.M&#x27;,&#x27;Descrição da manutenção&#x27;,&#x27;Plano&#x27;,&#x27;Dias de atraso&#x27;],late_rows,[27*mm,150*mm,45*mm,30*mm]),Spacer(1,4*mm)]
+dev_rows=[]
+for _,r in top20_desvios.head(15).iterrows():
+    dev_rows.append([str(r[&#x27;O.M&#x27;]),str(r[&#x27;Desc. Manutenção&#x27;])[:52],fmt_num(r[&#x27;HXH Total Prev.&#x27;]),fmt_num(r[&#x27;HXH Total Real&#x27;]),fmt_num(r[&#x27;Desvio HH&#x27;])])
+story += [Paragraph(&#x27;&lt;b&gt;Maiores desvios positivos de HH&lt;/b&gt;&#x27;,styles[&#x27;SmallX&#x27;]),make_table([&#x27;O.M&#x27;,&#x27;Descrição&#x27;,&#x27;HH previsto&#x27;,&#x27;HH real&#x27;,&#x27;Desvio&#x27;],dev_rows,[25*mm,145*mm,35*mm,35*mm,35*mm]),Spacer(1,4*mm)]
+
+story += [section(&#x27;DESEMPENHO POR EQUIPE E PLANEJADOR&#x27;)]
+eq_rows=[[str(i),str(int(r[&#x27;Qtd_OMs&#x27;])),fmt_num(r[&#x27;HH_Total&#x27;]),fmt_num(r[&#x27;HH_Medio&#x27;])] for i,r in resumo_equipe.head(10).iterrows()]
+pl_rows=[[str(i),str(int(r[&#x27;Qtd_OMs&#x27;])),fmt_num(r[&#x27;HH_Total&#x27;]),fmt_num(r[&#x27;HH_Medio&#x27;])] for i,r in resumo_planejador.head(10).iterrows()]
+side=Table([[make_table([&#x27;Equipe&#x27;,&#x27;OMs&#x27;,&#x27;HH real&#x27;,&#x27;HH médio&#x27;],eq_rows,[42*mm,25*mm,35*mm,35*mm]),make_table([&#x27;Planejador&#x27;,&#x27;OMs&#x27;,&#x27;HH real&#x27;,&#x27;HH médio&#x27;],pl_rows,[55*mm,25*mm,35*mm,35*mm])]],colWidths=[W/2-10*mm,W/2-10*mm])
+story += [side,Spacer(1,4*mm),section(&#x27;SERVIÇOS MAIS FREQUENTES&#x27;)]
+serv_rows=[[str(nome)[:90],str(int(qtd))] for nome,qtd in top_servicos.head(15).items()]
+story += [make_table([&#x27;Descrição do serviço&#x27;,&#x27;Quantidade&#x27;],serv_rows,[225*mm,35*mm]),Spacer(1,3*mm),Paragraph(&#x27;Nota metodológica: os indicadores MTTR, MTBF e disponibilidade seguem as fórmulas e premissas configuradas no script de origem. Valide a referência de 720 horas, o critério de identificação de falhas e a capacidade semanal antes de utilizar os resultados como indicadores oficiais.&#x27;,styles[&#x27;SmallX&#x27;])]
+
+doc=SimpleDocTemplate(ARQUIVO_SAIDA,pagesize=PAGE,rightMargin=10*mm,leftMargin=10*mm,topMargin=12*mm,bottomMargin=12*mm,title=&#x27;Central de Indicadores PCM | Davidson Oliveira&#x27;,author=&#x27;PCM&#x27;)
+doc.build(story,onFirstPage=header_footer,onLaterPages=header_footer)
+print(f&#x27;PDF gerado com sucesso: {Path(ARQUIVO_SAIDA).resolve()}&#x27;)
+print(&#x27;CONTEM: Dashboard gerencial com KPIs de manutenção, gráficos analíticos e indicadores de planejamento, confiabilidade e performance operacional&#x27;)
+</pre>
+<div class="agenda-desc"><strong>Resultado:</strong> gera um PDF executivo paginado e pronto para compartilhar com a liderança. Antes de usar como indicador oficial, valide a capacidade semanal, a referência de 720 horas e o critério de identificação de falhas configurados no código.</div>
+</div>
+</div>
+
 <!-- Página Documentação -->
 <div id="page-documentacao" class="page">
     <div class="documentacao-card">
@@ -2095,7 +2515,7 @@ Desenvolvido por Davidson.
 </main>
 </div>
 
-<script src="script.js?v=20261213e"></script>
-<script src="pwa.js?v=20261213e"></script>
+<script src="script.js?v=20261214a"></script>
+<script src="pwa.js?v=20261214a"></script>
 </body>
 </html>
