@@ -611,14 +611,14 @@ let mtbf = null;
 if (Number.isFinite(tempoOperacao) && Number.isFinite(falhasMTBF) && tempoOperacao > 0 && falhasMTBF > 0) {
 mtbf = tempoOperacao / falhasMTBF;
 resultados["MTBF"] = mtbf.toFixed(2);
-document.getElementById('mtbf').value = mtbf.toFixed(2);
+document.getElementById('mtbf').value = formatarHorasMinutos(mtbf);
 }
 
 let mttr = null;
 if (Number.isFinite(tempoReparo) && Number.isFinite(falhasMTTR) && falhasMTTR > 0) {
 mttr = tempoReparo / falhasMTTR;
 resultados["MTTR"] = mttr.toFixed(2);
-document.getElementById('mttr').value = mttr.toFixed(2);
+document.getElementById('mttr').value = formatarHorasMinutos(mttr);
 }
 
 if (Number.isFinite(t) && t >= 0 && mtbf !== null && mtbf > 0) {
@@ -631,8 +631,8 @@ resultados["CPMV"] = ((custoManutencao / valorAtivos) * 100).toFixed(2);
 
 if (mtbf !== null && mttr !== null && (mtbf + mttr) > 0) {
 resultados["Disponibilidade"] = ((mtbf / (mtbf + mttr)) * 100).toFixed(2);
-document.getElementById('disp_mtbf').value = mtbf.toFixed(2);
-document.getElementById('disp_mtbf_mttr').value = (mtbf + mttr).toFixed(2);
+document.getElementById('disp_mtbf').value = formatarHorasMinutos(mtbf);
+document.getElementById('disp_mtbf_mttr').value = formatarHorasMinutos(mtbf + mttr);
 }
 
 if (Number.isFinite(realizado) && Number.isFinite(programado) && programado > 0) {
@@ -800,7 +800,7 @@ const linhas = [headers];
 
 historico.forEach(item => {
 const linha = [new Date(item.timestamp).toLocaleString('pt-BR'), item.equipamento, item.data];
-headers.slice(3).forEach(m => linha.push(item.resultados[m] || ''));
+headers.slice(3).forEach(m => linha.push((m === 'MTBF' || m === 'MTTR') && item.resultados[m] ? formatarHorasMinutos(item.resultados[m]) : (item.resultados[m] || '')));
 linhas.push(linha);
 });
 

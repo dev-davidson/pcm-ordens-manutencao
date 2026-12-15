@@ -18,7 +18,7 @@
 <script src="https://unpkg.com/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link rel="stylesheet" href="style.css?v=20261215b">
+<link rel="stylesheet" href="style.css?v=20261215c">
 </head>
 <body>
 
@@ -284,10 +284,10 @@
 <div class="col-md-6">
 <div class="card p-3">
 <label><i class="fas fa-chart-bar"></i> <strong>Resultados</strong></label>
-<label class="mt-2">MTBF (min):</label>
-<input type="number" id="mtbf" class="form-control" readonly>
-<label class="mt-2">MTTR (min):</label>
-<input type="number" id="mttr" class="form-control" readonly>
+<label class="mt-2">MTBF (h:min):</label>
+<input type="text" id="mtbf" class="form-control" readonly>
+<label class="mt-2">MTTR (h:min):</label>
+<input type="text" id="mttr" class="form-control" readonly>
 </div>
 </div>
 </div>
@@ -312,10 +312,10 @@
 <div class="col-md-6">
 <div class="card p-3">
 <label><i class="fas fa-percent"></i> <strong>Disponibilidade</strong></label>
-<label class="mt-2">MTBF (min):</label>
-<input type="number" step="0.01" id="disp_mtbf" class="form-control" readonly>
-<label class="mt-2">MTBF + MTTR (min):</label>
-<input type="number" step="0.01" id="disp_mtbf_mttr" class="form-control" readonly>
+<label class="mt-2">MTBF (h:min):</label>
+<input type="text" id="disp_mtbf" class="form-control" readonly>
+<label class="mt-2">MTBF + MTTR (h:min):</label>
+<input type="text" id="disp_mtbf_mttr" class="form-control" readonly>
 <small class="text-muted mt-2">Disponibilidade = MTBF / (MTBF+MTTR) × 100</small>
 </div>
 </div>
@@ -1501,7 +1501,7 @@ print(ranking.to_string())
 <div class="agenda-item">
 <div class="agenda-hora">Código 24</div>
 <div class="agenda-titulo">Calcular MTTR pelo intervalo de reporte (Primeiro x Último)</div>
-<div class="agenda-desc">Calcula o tempo médio em horas entre o primeiro e o último reporte registrado na ordem de manutenção.</div>
+<div class="agenda-desc">Calcula o tempo médio em horas:minutos entre o primeiro e o último reporte registrado na ordem de manutenção.</div>
 <pre class="codigo-python">
 import pandas as pd
 import sys
@@ -1513,12 +1513,16 @@ df = pd.read_excel(arquivo, sheet_name="HH")
 
 rep = df.dropna(subset=["Primeiro Reporte", "Ultimo Reporte"]).copy()
 rep["Duracao_Reporte_h"] = (pd.to_datetime(rep["Ultimo Reporte"]) - pd.to_datetime(rep["Primeiro Reporte"])).dt.total_seconds() / 3600
+def fmt_h_min(horas):
+    total = int(round(float(horas) * 60))
+    return f"{total // 60}:{total % 60:02d}"
+
 mttr_geral = rep["Duracao_Reporte_h"].mean()
 mttr_apenas_gt0 = rep[rep["Duracao_Reporte_h"] &gt; 0]["Duracao_Reporte_h"].mean()
 
-print(f"MTTR (todas com reporte): {mttr_geral:.2f} h | MTTR (&gt; 0h): {mttr_apenas_gt0:.2f} h")
+print(f"MTTR (todas com reporte): {fmt_h_min(mttr_geral)} h:min | MTTR (&gt; 0h): {fmt_h_min(mttr_apenas_gt0)} h:min")
 </pre>
-<div class="agenda-desc"><strong>Resultado:</strong> MTTR geral: 2,18 h | Média das 16 OMs &gt; 0h: 82,50 h. Observação: OMs iniciadas e fechadas no mesmo dia dão 0h.</div>
+<div class="agenda-desc"><strong>Resultado:</strong> MTTR geral: 2:11 h:min | Média das 16 OMs &gt; 0h: 82:30 h:min. Observação: OMs iniciadas e fechadas no mesmo dia dão 0:00.</div>
 </div>
 </div>
 <!-- ----------------------------------------------------------------------------- -->
@@ -1564,14 +1568,18 @@ sys.stdout.reconfigure(encoding="utf-8")
 arquivo = "Pasta2.xlsx"
 df = pd.read_excel(arquivo, sheet_name="HH")
 
+def fmt_h_min(horas):
+    total = int(round(float(horas) * 60))
+    return f"{total // 60}:{total % 60:02d}"
+
 horas_operacao = 720.0
 falhas = df[df["Desc. Tipo Manut."].str.contains("CORRET", case=False, na=False)]
 mtbf_geral = horas_operacao / len(falhas)
-print(f"Falhas (Corretivas): {len(falhas)} | MTBF Geral: {mtbf_geral:.2f} h")
+print(f"Falhas (Corretivas): {len(falhas)} | MTBF Geral: {fmt_h_min(mtbf_geral)} h:min")
 
 falhas_eq = falhas[falhas["Desc. Manutenção"].str.contains("BASCULANTE", case=False, na=False)]
 if len(falhas_eq) &gt; 0:
-    print(f"MTBF BASCULANTE: {horas_operacao / len(falhas_eq):.2f} h")
+    print(f"MTBF BASCULANTE: {fmt_h_min(horas_operacao / len(falhas_eq))} h:min")
 </pre>
 <div class="agenda-desc"><strong>Resultado:</strong> Permite acompanhar a confiabilidade dos equipamentos da laminação (troque 'BASCULANTE' pelo equipamento desejado).</div>
 </div>
@@ -1593,8 +1601,13 @@ sys.stdout.reconfigure(encoding="utf-8")
 arquivo = "Pasta2.xlsx"
 df = pd.read_excel(arquivo, sheet_name="HH")
 
+def fmt_h_min(horas):
+    total = int(round(float(horas) * 60))
+    return f"{total // 60}:{total % 60:02d}"
+
 mtbf = 120.0
 mttr = 3.5
+print(f"MTBF: {fmt_h_min(mtbf)} h:min | MTTR: {fmt_h_min(mttr)} h:min")
 disp_fisica = (mtbf / (mtbf + mttr)) * 100
 
 horas_totais = 720.0
@@ -2588,7 +2601,7 @@ Desenvolvido por Davidson.
 </main>
 </div>
 
-<script src="script.js?v=20261215b"></script>
-<script src="pwa.js?v=20261215b"></script>
+<script src="script.js?v=20261215c"></script>
+<script src="pwa.js?v=20261215c"></script>
 </body>
 </html>
