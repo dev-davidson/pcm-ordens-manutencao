@@ -18,7 +18,7 @@
 <script src="https://unpkg.com/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link rel="stylesheet" href="style.css?v=20261215a">
+<link rel="stylesheet" href="style.css?v=20261215b">
 </head>
 <body>
 
@@ -2215,6 +2215,11 @@ def fmt_num(v, casas=2):
     return f&quot;{v:,.{casas}f}&quot;.replace(&#x27;,&#x27;, &#x27;X&#x27;).replace(&#x27;.&#x27;, &#x27;,&#x27;).replace(&#x27;X&#x27;, &#x27;.&#x27;)
 def fmt_pct(v): return fmt_num(v,1) + &#x27;%&#x27;
 def fmt_date(v): return v.strftime(&#x27;%d/%m/%Y&#x27;) if v is not None and pd.notna(v) else &#x27;—&#x27;
+def fmt_h_min(minutos):
+    total = int(round(float(minutos)))
+    return f&quot;{total // 60}:{total % 60:02d}&quot;
+def fmt_h_min_horas(horas):
+    return fmt_h_min(float(horas) * 60)
 def para(v): return Paragraph(str(v).replace(&#x27;&amp;&#x27;,&#x27;&amp;amp;&#x27;).replace(&#x27;&lt;&#x27;,&#x27;&amp;lt;&#x27;).replace(&#x27;&gt;&#x27;,&#x27;&amp;gt;&#x27;), styles[&#x27;SmallX&#x27;])
 
 def chart_image(kind, title, labels, values, xlabel=&#x27;&#x27;, ylabel=&#x27;&#x27;, horizontal=False, percent=False):
@@ -2284,7 +2289,7 @@ kt=Table([[Paragraph(a,styles[&#x27;KLabel&#x27;]) for a,b in kpis],[Paragraph(b
 kt.setStyle(TableStyle([(&#x27;BACKGROUND&#x27;,(0,0),(-1,-1),BG),(&#x27;BOX&#x27;,(0,0),(-1,-1),.5,GRID),(&#x27;INNERGRID&#x27;,(0,0),(-1,-1),.4,GRID),(&#x27;VALIGN&#x27;,(0,0),(-1,-1),&#x27;MIDDLE&#x27;),(&#x27;LEFTPADDING&#x27;,(0,0),(-1,-1),2),(&#x27;RIGHTPADDING&#x27;,(0,0),(-1,-1),2)]))
 story += [kt, Spacer(1,4*mm)]
 
-kpis2=[(&#x27;MTTR&#x27;,fmt_num(mttr)+&#x27; h&#x27;),(&#x27;MTBF&#x27;,fmt_num(mtbf)+&#x27; h&#x27;),(&#x27;DISP. FÍSICA&#x27;,fmt_pct(disp_fisica)),(&#x27;DISP. OPERACIONAL&#x27;,fmt_pct(disp_operacional)),(&#x27;OMs ATRASADAS&#x27;,str(atrasadas)),(&#x27;OMs NO PRAZO&#x27;,str(no_prazo)),(&#x27;OMs FINALIZADAS&#x27;,str(finalizadas)),(&#x27;BACKLOG (SEMANAS)&#x27;,fmt_num(backlog_semanas))]
+kpis2=[(&#x27;MTTR (h:min)&#x27;,fmt_h_min_horas(mttr)),(&#x27;MTBF (h:min)&#x27;,fmt_h_min_horas(mtbf)),(&#x27;DISP. FÍSICA&#x27;,fmt_pct(disp_fisica)),(&#x27;DISP. OPERACIONAL&#x27;,fmt_pct(disp_operacional)),(&#x27;OMs ATRASADAS&#x27;,str(atrasadas)),(&#x27;OMs NO PRAZO&#x27;,str(no_prazo)),(&#x27;OMs FINALIZADAS&#x27;,str(finalizadas)),(&#x27;BACKLOG (SEMANAS)&#x27;,fmt_num(backlog_semanas))]
 kt2=Table([[Paragraph(a,styles[&#x27;KLabel&#x27;]) for a,b in kpis2],[Paragraph(b,styles[&#x27;KValue&#x27;]) for a,b in kpis2]], colWidths=[W/8-3*mm]*8, rowHeights=[8*mm,13*mm])
 kt2.setStyle(TableStyle([(&#x27;BACKGROUND&#x27;,(0,0),(-1,-1),WHITE),(&#x27;BOX&#x27;,(0,0),(-1,-1),.5,GRID),(&#x27;INNERGRID&#x27;,(0,0),(-1,-1),.4,GRID),(&#x27;VALIGN&#x27;,(0,0),(-1,-1),&#x27;MIDDLE&#x27;)]))
 story += [kt2, Spacer(1,4*mm), section(&#x27;VISÃO GERAL DA MANUTENÇÃO&#x27;)]
@@ -2364,18 +2369,18 @@ def valor_copiar(v):
 linhas_indicadores = [
     [&quot;Equipamento&quot;, &quot;Geral - &quot; + periodo.replace(&quot;Período: &quot;, &quot;&quot;), &quot;O Dashboard é do período todo, não de um equipamento só.&quot;],
     [&quot;Data&quot;, datas.max().strftime(&quot;%d/%m/%Y&quot;) if len(datas) else &quot;—&quot;, &quot;Última data de manutenção do período.&quot;],
-    [&quot;Tempo de Operação (min)&quot;, valor_copiar(tempo_operacao_min), &quot;720 horas de referência x 60.&quot;],
+    [&quot;Tempo de Operação (min)&quot;, valor_copiar(tempo_operacao_min), &quot;720 horas de referência x 60 = &quot; + fmt_h_min(tempo_operacao_min) + &quot; h:min.&quot;],
     [&quot;Total de Paradas (MTBF)&quot;, str(total_paradas_mtbf), &quot;Quantidade de OMs corretivas.&quot;],
-    [&quot;Tempo de Reparo (min)&quot;, valor_copiar(tempo_reparo_total_min), &quot;Soma das durações válidas entre primeiro e último reporte.&quot;],
+    [&quot;Tempo de Reparo (min)&quot;, valor_copiar(tempo_reparo_total_min), &quot;Soma das durações válidas = &quot; + fmt_h_min(tempo_reparo_total_min) + &quot; h:min.&quot;],
     [&quot;Total de Paradas (MTTR)&quot;, str(total_paradas_mttr), &quot;Quantidade de durações válidas usadas no MTTR.&quot;],
-    [&quot;Tempo (t) para Confiabilidade&quot;, valor_copiar(tempo_t_confiabilidade_min), &quot;Fixado em 720 horas (43.200 min).&quot;],
-    [&quot;MTBF (min) - resultado&quot;, valor_copiar(mtbf_min), &quot;Conferência: o app calcula ao preencher os campos acima.&quot;],
-    [&quot;MTTR (min) - resultado&quot;, valor_copiar(mttr_min), &quot;Conferência: o app calcula ao preencher os campos acima.&quot;],
+    [&quot;Tempo (t) para Confiabilidade&quot;, valor_copiar(tempo_t_confiabilidade_min), &quot;Fixado em 720 horas = &quot; + fmt_h_min(tempo_t_confiabilidade_min) + &quot; h:min.&quot;],
+    [&quot;MTBF (h:min) - resultado&quot;, fmt_h_min(mtbf_min), &quot;Conferência: o app calcula ao preencher os campos acima.&quot;],
+    [&quot;MTTR (h:min) - resultado&quot;, fmt_h_min(mttr_min), &quot;Conferência: o app calcula ao preencher os campos acima.&quot;],
     [&quot;Confiabilidade (%) - resultado&quot;, valor_copiar(confiabilidade), &quot;Para t = 720 horas.&quot;],
     [&quot;Custo de Manutenção (R$)&quot;, &quot;Preencher manualmente&quot;, &quot;Não consta na planilha HH.&quot;],
     [&quot;Valor do Ativo (R$)&quot;, &quot;Preencher manualmente&quot;, &quot;Não consta na planilha HH.&quot;],
-    [&quot;MTBF (min) - Disponibilidade&quot;, valor_copiar(mtbf_min), &quot;Preenchido pelo app a partir do MTBF.&quot;],
-    [&quot;MTBF + MTTR (min)&quot;, valor_copiar(mtbf_min + mttr_min), &quot;Preenchido pelo app a partir de MTBF e MTTR.&quot;],
+    [&quot;MTBF (h:min) - Disponibilidade&quot;, fmt_h_min(mtbf_min), &quot;Preenchido pelo app a partir do MTBF.&quot;],
+    [&quot;MTBF + MTTR (h:min)&quot;, fmt_h_min(mtbf_min + mttr_min), &quot;Preenchido pelo app a partir de MTBF e MTTR.&quot;],
     [&quot;Disponibilidade Física (%) - resultado&quot;, valor_copiar(disp_fisica), &quot;MTBF / (MTBF + MTTR).&quot;],
     [&quot;Preventiva Realizada&quot;, str(preventiva_realizada), &quot;Preventivas com status Finalizada.&quot;],
     [&quot;Preventiva Programada&quot;, str(preventiva_programada), &quot;Total de preventivas no período.&quot;],
@@ -2583,7 +2588,7 @@ Desenvolvido por Davidson.
 </main>
 </div>
 
-<script src="script.js?v=20261215a"></script>
-<script src="pwa.js?v=20261215a"></script>
+<script src="script.js?v=20261215b"></script>
+<script src="pwa.js?v=20261215b"></script>
 </body>
 </html>

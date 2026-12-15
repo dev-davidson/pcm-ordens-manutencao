@@ -725,7 +725,7 @@ return;
 
 lista.innerHTML = filtrados.map(item => {
 const dataCalc = new Date(item.timestamp).toLocaleString('pt-BR');
-const resumo = Object.entries(item.resultados).slice(0, 3).map(([k, v]) => `${k}: ${v}`).join(' | ');
+const resumo = Object.entries(item.resultados).slice(0, 3).map(([k, v]) => `${k}: ${(k === 'MTBF' || k === 'MTTR') ? formatarHorasMinutos(v) + ' h:min' : v}`).join(' | ');
 return `
 <li>
 <div>
@@ -835,7 +835,7 @@ const registro = historico.find(item =>
 const resultados = registro?.resultados || {};
 const fmt = (v, casas=2) => Number.isFinite(Number(v)) ? Number(v).toLocaleString('pt-BR',{minimumFractionDigits:casas,maximumFractionDigits:casas}) : 'Não informado';
 const unidade = {
-  'MTBF':'min','MTTR':'min','Confiabilidade':'%','CPMV':'%',
+  'MTBF':'h:min','MTTR':'h:min','Confiabilidade':'%','CPMV':'%',
   'Disponibilidade':'%','FMP':'%','Cumprimento Prog.':'%',
   'Backlog':'semanas','Taxa Atraso':'%'
 };
@@ -851,11 +851,11 @@ const definicoes = {
   'Taxa Atraso':['Percentual de ordens atrasadas','OS atrasadas ÷ total de OS × 100']
 };
 const entradas = [
-  ['Tempo de operação',getValue('tempo_operacao'),'min'],
+  ['Tempo de operação',formatarHorasMinutos(getValue('tempo_operacao')),'h:min'],
   ['Número de paradas (MTBF)',getValue('falhas_mtbf'),'paradas'],
-  ['Tempo total de reparo',getValue('tempo_reparo'),'min'],
+  ['Tempo total de reparo',formatarHorasMinutos(getValue('tempo_reparo')),'h:min'],
   ['Número de reparos (MTTR)',getValue('falhas_mttr'),'reparos'],
-  ['Intervalo t da confiabilidade',getValue('t'),'min'],
+  ['Intervalo t da confiabilidade',formatarHorasMinutos(getValue('t')),'h:min'],
   ['Custo de manutenção',getValue('custo_manutencao'),'R$'],
   ['Valor dos ativos',getValue('valor_ativos'),'R$'],
   ['Preventivas realizadas',getValue('realizado'),'OS'],
@@ -886,7 +886,7 @@ doc.text(`Data de referência: ${data.split('-').reverse().join('/')}`,margem,64
 const metricas = Object.entries(resultados).filter(([k,v]) => definicoes[k] && Number.isFinite(Number(v)));
 doc.autoTable({
  startY:71, head:[['Indicador','Resultado','Unidade','Interpretação']],
- body:metricas.map(([k,v])=>[k,fmt(v,k==='CPMV'?2:2),unidade[k],definicoes[k][0]]),
+ body:metricas.map(([k,v])=>[k,(k==='MTBF'||k==='MTTR')?formatarHorasMinutos(v):fmt(v,2),unidade[k],definicoes[k][0]]),
  theme:'striped', styles:{fontSize:8,cellPadding:2.5,textColor:[45,55,72]},
  headStyles:{fillColor:azul,textColor:255,fontStyle:'bold'},
  columnStyles:{0:{cellWidth:35},1:{cellWidth:25},2:{cellWidth:22},3:{cellWidth:96}},
@@ -911,7 +911,7 @@ if(y>245){doc.addPage();y=20;}
 doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(...escuro);
 doc.text('3. Critérios de cálculo e leitura',margem,y);
 const criterios = [
-'MTBF e MTTR são apresentados em minutos, conforme os dados de entrada.',
+'MTBF e MTTR são apresentados em horas:minutos (h:min); os dados de entrada continuam em minutos.',
 'A confiabilidade utiliza o modelo exponencial, que pressupõe taxa de falhas constante no intervalo analisado.',
 'O cumprimento da programação é calculado por HH executadas sobre HH planejadas.',
 'O backlog é expresso em semanas usando a capacidade semanal informada.',
