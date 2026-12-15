@@ -18,7 +18,7 @@
 <script src="https://unpkg.com/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link rel="stylesheet" href="style.css?v=20261215e">
+<link rel="stylesheet" href="style.css?v=20261215f">
 </head>
 <body>
 
@@ -154,7 +154,7 @@
 </div>
 <div class="stat-info">
 <h3 id="card-mtbf">--</h3>
-<p>MTBF (h:min)</p>
+<p>MTBF</p>
 </div>
 </div>
 <div class="stat-card">
@@ -163,7 +163,7 @@
 </div>
 <div class="stat-info">
 <h3 id="card-mttr">--</h3>
-<p>MTTR (h:min)</p>
+<p>MTTR</p>
 </div>
 </div>
 <div class="stat-card">
@@ -256,8 +256,8 @@
 <div class="col-md-6">
 <div class="card p-3">
 <label><i class="fas fa-chart-line"></i> <strong>MTBF</strong></label>
-<label class="mt-2">Tempo de Operação (h:min):</label>
-<input type="text" id="tempo_operacao" class="form-control" placeholder="Ex.: 720:00">
+<label class="mt-2">Tempo de Operação:</label>
+<input type="text" id="tempo_operacao" class="form-control" placeholder="Ex.: 720:00 ou 49 min">
 <label class="mt-2">Total de Paradas:</label>
 <input type="number" id="falhas_mtbf" class="form-control">
 <small class="text-muted mt-2">MTBF = Tempo Operação / Paradas</small>
@@ -266,8 +266,8 @@
 <div class="col-md-6">
 <div class="card p-3">
 <label><i class="fas fa-tools"></i> <strong>MTTR</strong></label>
-<label class="mt-2">Tempo de Reparo (h:min):</label>
-<input type="text" id="tempo_reparo" class="form-control" placeholder="Ex.: 60:00">
+<label class="mt-2">Tempo de Reparo:</label>
+<input type="text" id="tempo_reparo" class="form-control" placeholder="Ex.: 60:00 ou 45 min">
 <label class="mt-2">Total de Paradas:</label>
 <input type="number" id="falhas_mttr" class="form-control">
 <small class="text-muted mt-2">MTTR = Tempo Reparo / Paradas</small>
@@ -276,17 +276,17 @@
 <div class="col-md-6">
 <div class="card p-3">
 <label><i class="fas fa-chart-line"></i> <strong>Confiabilidade</strong></label>
-<label class="mt-2">Tempo (t) para Confiabilidade (h:min):</label>
-<input type="text" id="t" class="form-control" placeholder="Ex.: 720:00">
+<label class="mt-2">Tempo (t) para Confiabilidade:</label>
+<input type="text" id="t" class="form-control" placeholder="Ex.: 720:00 ou 49 min">
 <small class="text-muted mt-2">Confiabilidade = e^(-t/MTBF) × 100</small>
 </div>
 </div>
 <div class="col-md-6">
 <div class="card p-3">
 <label><i class="fas fa-chart-bar"></i> <strong>Resultados</strong></label>
-<label class="mt-2">MTBF (h:min):</label>
+<label class="mt-2">MTBF:</label>
 <input type="text" id="mtbf" class="form-control" readonly>
-<label class="mt-2">MTTR (h:min):</label>
+<label class="mt-2">MTTR:</label>
 <input type="text" id="mttr" class="form-control" readonly>
 </div>
 </div>
@@ -312,9 +312,9 @@
 <div class="col-md-6">
 <div class="card p-3">
 <label><i class="fas fa-percent"></i> <strong>Disponibilidade</strong></label>
-<label class="mt-2">MTBF (h:min):</label>
+<label class="mt-2">MTBF:</label>
 <input type="text" id="disp_mtbf" class="form-control" readonly>
-<label class="mt-2">MTBF + MTTR (h:min):</label>
+<label class="mt-2">MTBF + MTTR:</label>
 <input type="text" id="disp_mtbf_mttr" class="form-control" readonly>
 <small class="text-muted mt-2">Disponibilidade = MTBF / (MTBF+MTTR) × 100</small>
 </div>
@@ -343,9 +343,9 @@
 <div class="card p-3">
 <label><i class="fas fa-chart-line"></i> <strong>Cumprimento da Programação</strong></label>
 <label class="mt-2">HH Serviços Executados:</label>
-<input type="number" step="0.01" id="hhExecutada" class="form-control">
+<input type="text" id="hhExecutada" class="form-control" placeholder="Ex.: 11097:04">
 <label class="mt-2">HH Serviços Planejados:</label>
-<input type="number" step="0.01" id="hhPlanejada" class="form-control">
+<input type="text" id="hhPlanejada" class="form-control" placeholder="Ex.: 9525:56">
 <label class="mt-2">% Cumprimento:</label>
 <input type="number" step="0.01" id="total_prog" class="form-control" readonly>
 </div>
@@ -362,10 +362,10 @@
 <div class="col-md-6">
 <div class="card p-3">
 <label><i class="fas fa-database"></i> <strong>Backlog</strong></label>
-<label class="mt-2">Carga Horária Total (horas):</label>
-<input type="number" step="0.01" id="carga_horaria_os" class="form-control">
-<label class="mt-2">Capacidade Disponível (horas):</label>
-<input type="number" step="0.01" id="capacidade_horas" class="form-control">
+<label class="mt-2">Carga Horária Total:</label>
+<input type="text" id="carga_horaria_os" class="form-control" placeholder="Ex.: 9521:54">
+<label class="mt-2">Capacidade Disponível:</label>
+<input type="text" id="capacidade_horas" class="form-control" placeholder="Ex.: 200:00">
 <label class="mt-2">Backlog (semanas):</label>
 <input type="number" step="0.01" id="backlog" class="form-control" readonly>
 </div>
@@ -1501,7 +1501,7 @@ print(ranking.to_string())
 <div class="agenda-item">
 <div class="agenda-hora">Código 24</div>
 <div class="agenda-titulo">Calcular MTTR pelo intervalo de reporte (Primeiro x Último)</div>
-<div class="agenda-desc">Calcula o tempo médio em horas:minutos entre o primeiro e o último reporte registrado na ordem de manutenção.</div>
+<div class="agenda-desc">Calcula o tempo médio (minutos abaixo de 60; horas:minutos acima) entre o primeiro e o último reporte registrado na ordem de manutenção.</div>
 <pre class="codigo-python">
 import pandas as pd
 import sys
@@ -1515,14 +1515,16 @@ rep = df.dropna(subset=["Primeiro Reporte", "Ultimo Reporte"]).copy()
 rep["Duracao_Reporte_h"] = (pd.to_datetime(rep["Ultimo Reporte"]) - pd.to_datetime(rep["Primeiro Reporte"])).dt.total_seconds() / 3600
 def fmt_h_min(horas):
     total = int(round(float(horas) * 60))
-    return f"{total // 60}:{total % 60:02d}"
+    if total < 60:
+        return f"{total} min"
+    return f"{total // 60}:{total % 60:02d} h:min"
 
 mttr_geral = rep["Duracao_Reporte_h"].mean()
 mttr_apenas_gt0 = rep[rep["Duracao_Reporte_h"] &gt; 0]["Duracao_Reporte_h"].mean()
 
-print(f"MTTR (todas com reporte): {fmt_h_min(mttr_geral)} h:min | MTTR (&gt; 0h): {fmt_h_min(mttr_apenas_gt0)} h:min")
+print(f"MTTR (todas com reporte): {fmt_h_min(mttr_geral)} | MTTR (&gt; 0h): {fmt_h_min(mttr_apenas_gt0)}")
 </pre>
-<div class="agenda-desc"><strong>Resultado:</strong> MTTR geral: 2:11 h:min | Média das 16 OMs &gt; 0h: 82:30 h:min. Observação: OMs iniciadas e fechadas no mesmo dia dão 0:00.</div>
+<div class="agenda-desc"><strong>Resultado:</strong> MTTR geral: 2:11 h:min | Média das 16 OMs &gt; 0h: 82:30 h:min. Observação: OMs iniciadas e fechadas no mesmo dia dão 0 min.</div>
 </div>
 </div>
 <!-- ----------------------------------------------------------------------------- -->
@@ -1570,16 +1572,18 @@ df = pd.read_excel(arquivo, sheet_name="HH")
 
 def fmt_h_min(horas):
     total = int(round(float(horas) * 60))
-    return f"{total // 60}:{total % 60:02d}"
+    if total < 60:
+        return f"{total} min"
+    return f"{total // 60}:{total % 60:02d} h:min"
 
 horas_operacao = 720.0
 falhas = df[df["Desc. Tipo Manut."].str.contains("CORRET", case=False, na=False)]
 mtbf_geral = horas_operacao / len(falhas)
-print(f"Falhas (Corretivas): {len(falhas)} | MTBF Geral: {fmt_h_min(mtbf_geral)} h:min")
+print(f"Falhas (Corretivas): {len(falhas)} | MTBF Geral: {fmt_h_min(mtbf_geral)}")
 
 falhas_eq = falhas[falhas["Desc. Manutenção"].str.contains("BASCULANTE", case=False, na=False)]
 if len(falhas_eq) &gt; 0:
-    print(f"MTBF BASCULANTE: {fmt_h_min(horas_operacao / len(falhas_eq))} h:min")
+    print(f"MTBF BASCULANTE: {fmt_h_min(horas_operacao / len(falhas_eq))}")
 </pre>
 <div class="agenda-desc"><strong>Resultado:</strong> Permite acompanhar a confiabilidade dos equipamentos da laminação (troque 'BASCULANTE' pelo equipamento desejado).</div>
 </div>
@@ -1603,11 +1607,13 @@ df = pd.read_excel(arquivo, sheet_name="HH")
 
 def fmt_h_min(horas):
     total = int(round(float(horas) * 60))
-    return f"{total // 60}:{total % 60:02d}"
+    if total < 60:
+        return f"{total} min"
+    return f"{total // 60}:{total % 60:02d} h:min"
 
 mtbf = 120.0
 mttr = 3.5
-print(f"MTBF: {fmt_h_min(mtbf)} h:min | MTTR: {fmt_h_min(mttr)} h:min")
+print(f"MTBF: {fmt_h_min(mtbf)} | MTTR: {fmt_h_min(mttr)}")
 disp_fisica = (mtbf / (mtbf + mttr)) * 100
 
 horas_totais = 720.0
@@ -2230,7 +2236,9 @@ def fmt_pct(v): return fmt_num(v,1) + &#x27;%&#x27;
 def fmt_date(v): return v.strftime(&#x27;%d/%m/%Y&#x27;) if v is not None and pd.notna(v) else &#x27;—&#x27;
 def fmt_h_min(minutos):
     total = int(round(float(minutos)))
-    return f&quot;{total // 60}:{total % 60:02d}&quot;
+    if total &lt; 60:
+        return f&quot;{total} min&quot;
+    return f&quot;{total // 60}:{total % 60:02d} h:min&quot;
 def fmt_h_min_horas(horas):
     return fmt_h_min(float(horas) * 60)
 def para(v): return Paragraph(str(v).replace(&#x27;&amp;&#x27;,&#x27;&amp;amp;&#x27;).replace(&#x27;&lt;&#x27;,&#x27;&amp;lt;&#x27;).replace(&#x27;&gt;&#x27;,&#x27;&amp;gt;&#x27;), styles[&#x27;SmallX&#x27;])
@@ -2302,7 +2310,7 @@ kt=Table([[Paragraph(a,styles[&#x27;KLabel&#x27;]) for a,b in kpis],[Paragraph(b
 kt.setStyle(TableStyle([(&#x27;BACKGROUND&#x27;,(0,0),(-1,-1),BG),(&#x27;BOX&#x27;,(0,0),(-1,-1),.5,GRID),(&#x27;INNERGRID&#x27;,(0,0),(-1,-1),.4,GRID),(&#x27;VALIGN&#x27;,(0,0),(-1,-1),&#x27;MIDDLE&#x27;),(&#x27;LEFTPADDING&#x27;,(0,0),(-1,-1),2),(&#x27;RIGHTPADDING&#x27;,(0,0),(-1,-1),2)]))
 story += [kt, Spacer(1,4*mm)]
 
-kpis2=[(&#x27;MTTR (h:min)&#x27;,fmt_h_min_horas(mttr)),(&#x27;MTBF (h:min)&#x27;,fmt_h_min_horas(mtbf)),(&#x27;DISP. FÍSICA&#x27;,fmt_pct(disp_fisica)),(&#x27;DISP. OPERACIONAL&#x27;,fmt_pct(disp_operacional)),(&#x27;OMs ATRASADAS&#x27;,str(atrasadas)),(&#x27;OMs NO PRAZO&#x27;,str(no_prazo)),(&#x27;OMs FINALIZADAS&#x27;,str(finalizadas)),(&#x27;BACKLOG (SEMANAS)&#x27;,fmt_num(backlog_semanas))]
+kpis2=[(&#x27;MTTR&#x27;,fmt_h_min_horas(mttr)),(&#x27;MTBF&#x27;,fmt_h_min_horas(mtbf)),(&#x27;DISP. FÍSICA&#x27;,fmt_pct(disp_fisica)),(&#x27;DISP. OPERACIONAL&#x27;,fmt_pct(disp_operacional)),(&#x27;OMs ATRASADAS&#x27;,str(atrasadas)),(&#x27;OMs NO PRAZO&#x27;,str(no_prazo)),(&#x27;OMs FINALIZADAS&#x27;,str(finalizadas)),(&#x27;BACKLOG (SEMANAS)&#x27;,fmt_num(backlog_semanas))]
 kt2=Table([[Paragraph(a,styles[&#x27;KLabel&#x27;]) for a,b in kpis2],[Paragraph(b,styles[&#x27;KValue&#x27;]) for a,b in kpis2]], colWidths=[W/8-3*mm]*8, rowHeights=[8*mm,13*mm])
 kt2.setStyle(TableStyle([(&#x27;BACKGROUND&#x27;,(0,0),(-1,-1),WHITE),(&#x27;BOX&#x27;,(0,0),(-1,-1),.5,GRID),(&#x27;INNERGRID&#x27;,(0,0),(-1,-1),.4,GRID),(&#x27;VALIGN&#x27;,(0,0),(-1,-1),&#x27;MIDDLE&#x27;)]))
 story += [kt2, Spacer(1,4*mm), section(&#x27;VISÃO GERAL DA MANUTENÇÃO&#x27;)]
@@ -2382,27 +2390,27 @@ def valor_copiar(v):
 linhas_indicadores = [
     [&quot;Equipamento&quot;, &quot;Geral - &quot; + periodo.replace(&quot;Período: &quot;, &quot;&quot;), &quot;O Dashboard é do período todo, não de um equipamento só.&quot;],
     [&quot;Data&quot;, datas.max().strftime(&quot;%d/%m/%Y&quot;) if len(datas) else &quot;—&quot;, &quot;Última data de manutenção do período.&quot;],
-    [&quot;Tempo de Operação (h:min)&quot;, fmt_h_min(tempo_operacao_min), &quot;720 horas de referência.&quot;],
+    [&quot;Tempo de Operação&quot;, fmt_h_min(tempo_operacao_min), &quot;720 horas de referência.&quot;],
     [&quot;Total de Paradas (MTBF)&quot;, str(total_paradas_mtbf), &quot;Quantidade de OMs corretivas.&quot;],
-    [&quot;Tempo de Reparo (h:min)&quot;, fmt_h_min(tempo_reparo_total_min), &quot;Soma das durações válidas entre primeiro e último reporte.&quot;],
+    [&quot;Tempo de Reparo&quot;, fmt_h_min(tempo_reparo_total_min), &quot;Soma das durações válidas entre primeiro e último reporte.&quot;],
     [&quot;Total de Paradas (MTTR)&quot;, str(total_paradas_mttr), &quot;Quantidade de durações válidas usadas no MTTR.&quot;],
-    [&quot;Tempo (t) para Confiabilidade (h:min)&quot;, fmt_h_min(tempo_t_confiabilidade_min), &quot;Fixado em 720 horas.&quot;],
-    [&quot;MTBF (h:min) - resultado&quot;, fmt_h_min(mtbf_min), &quot;Conferência: o app calcula ao preencher os campos acima.&quot;],
-    [&quot;MTTR (h:min) - resultado&quot;, fmt_h_min(mttr_min), &quot;Conferência: o app calcula ao preencher os campos acima.&quot;],
+    [&quot;Tempo (t) para Confiabilidade&quot;, fmt_h_min(tempo_t_confiabilidade_min), &quot;Fixado em 720 horas.&quot;],
+    [&quot;MTBF - resultado&quot;, fmt_h_min(mtbf_min), &quot;Conferência: o app calcula ao preencher os campos acima.&quot;],
+    [&quot;MTTR - resultado&quot;, fmt_h_min(mttr_min), &quot;Conferência: o app calcula ao preencher os campos acima.&quot;],
     [&quot;Confiabilidade (%) - resultado&quot;, valor_copiar(confiabilidade), &quot;Para t = 720 horas.&quot;],
     [&quot;Custo de Manutenção (R$)&quot;, &quot;Preencher manualmente&quot;, &quot;Não consta na planilha HH.&quot;],
     [&quot;Valor do Ativo (R$)&quot;, &quot;Preencher manualmente&quot;, &quot;Não consta na planilha HH.&quot;],
-    [&quot;MTBF (h:min) - Disponibilidade&quot;, fmt_h_min(mtbf_min), &quot;Preenchido pelo app a partir do MTBF.&quot;],
-    [&quot;MTBF + MTTR (h:min)&quot;, fmt_h_min(mtbf_min + mttr_min), &quot;Preenchido pelo app a partir de MTBF e MTTR.&quot;],
+    [&quot;MTBF - Disponibilidade&quot;, fmt_h_min(mtbf_min), &quot;Preenchido pelo app a partir do MTBF.&quot;],
+    [&quot;MTBF + MTTR&quot;, fmt_h_min(mtbf_min + mttr_min), &quot;Preenchido pelo app a partir de MTBF e MTTR.&quot;],
     [&quot;Disponibilidade Física (%) - resultado&quot;, valor_copiar(disp_fisica), &quot;MTBF / (MTBF + MTTR).&quot;],
     [&quot;Preventiva Realizada&quot;, str(preventiva_realizada), &quot;Preventivas com status Finalizada.&quot;],
     [&quot;Preventiva Programada&quot;, str(preventiva_programada), &quot;Total de preventivas no período.&quot;],
     [&quot;FMP / % Cumprimento - resultado&quot;, valor_copiar(fmp), &quot;Preventiva realizada / programada.&quot;],
-    [&quot;HH Serviços Executados&quot;, valor_copiar(hh_real), &quot;HH real total do período.&quot;],
-    [&quot;HH Serviços Planejados&quot;, valor_copiar(hh_prev), &quot;HH previsto total do período.&quot;],
+    [&quot;HH Serviços Executados&quot;, fmt_h_min_horas(hh_real), &quot;HH real total do período.&quot;],
+    [&quot;HH Serviços Planejados&quot;, fmt_h_min_horas(hh_prev), &quot;HH previsto total do período.&quot;],
     [&quot;% Cumprimento da Programação - resultado&quot;, valor_copiar(cumprimento), &quot;HH executada / HH planejada.&quot;],
-    [&quot;Carga Horária Total (horas)&quot;, valor_copiar(backlog_hh), &quot;HH prevista das OMs não finalizadas.&quot;],
-    [&quot;Capacidade Disponível (horas)&quot;, valor_copiar(CAPACIDADE_SEMANAL), &quot;Capacidade semanal configurada no código.&quot;],
+    [&quot;Carga Horária Total&quot;, fmt_h_min_horas(backlog_hh), &quot;HH prevista das OMs não finalizadas.&quot;],
+    [&quot;Capacidade Disponível&quot;, fmt_h_min_horas(CAPACIDADE_SEMANAL), &quot;Capacidade semanal configurada no código.&quot;],
     [&quot;Backlog (semanas) - resultado&quot;, valor_copiar(backlog_semanas), &quot;Carga horária / capacidade semanal.&quot;],
     [&quot;OS Atrasadas&quot;, str(atrasadas), &quot;Início depois da data programada.&quot;],
     [&quot;Total de OS&quot;, str(total_oms), &quot;Total de OMs da planilha.&quot;],
@@ -2410,7 +2418,7 @@ linhas_indicadores = [
 ]
 
 story += [PageBreak(), section(&quot;VALORES PARA PREENCHER OS INDICADORES DO PCM PRO&quot;)]
-story += [Paragraph(&quot;Copie para a página &lt;b&gt;Indicadores&lt;/b&gt; do PCM Pro, na mesma ordem dos campos. Tempos em horas:minutos (h:min), como os campos aceitam; os demais números com ponto decimal. Linhas de resultado são conferência: o app calcula sozinho.&quot;, styles[&quot;SmallX&quot;]), Spacer(1, 3*mm)]
+story += [Paragraph(&quot;Copie para a página &lt;b&gt;Indicadores&lt;/b&gt; do PCM Pro, na mesma ordem dos campos. Tempos abaixo de 60 em minutos e de 60 em diante em horas:minutos (h:min), como os campos aceitam; os demais números com ponto decimal. Linhas de resultado são conferência: o app calcula sozinho.&quot;, styles[&quot;SmallX&quot;]), Spacer(1, 3*mm)]
 estilo_celula = ParagraphStyle(&quot;CelulaIndicadores&quot;, parent=styles[&quot;SmallX&quot;], fontSize=7.5, leading=9)
 dados_indicadores = [[Paragraph(f&quot;&lt;b&gt;{h}&lt;/b&gt;&quot;, estilo_celula) for h in [&quot;Campo nos Indicadores&quot;, &quot;Valor para copiar&quot;, &quot;Observação&quot;]]]
 for linha in linhas_indicadores:
@@ -2445,14 +2453,14 @@ print(&#x27;CONTEM: Dashboard gerencial com KPIs de manutenção, gráficos anal
 <strong>MTBF (Mean Time Between Failures)</strong>
 <p><strong>Tempo Médio Entre Falhas</strong> – Indica a confiabilidade do equipamento. Quanto maior, melhor.</p>
 <div class="formula">Fórmula: MTBF = Tempo Total de Operação / Número de Paradas</div>
-<small>Unidade: horas:minutos (h:min)</small>
+<small>Unidade: minutos (abaixo de 60) ou horas:minutos (60 ou mais)</small>
 </div>
 
 <div class="metrica-item">
 <strong>MTTR (Mean Time To Repair)</strong>
 <p><strong>Tempo Médio de Reparo</strong> – Mede a eficiência da equipe de manutenção. Quanto menor, melhor.</p>
 <div class="formula">Fórmula: MTTR = Tempo Total de Reparo / Número de Paradas</div>
-<small>Unidade: horas:minutos (h:min)</small>
+<small>Unidade: minutos (abaixo de 60) ou horas:minutos (60 ou mais)</small>
 </div>
 
 <div class="metrica-item">
@@ -2601,7 +2609,7 @@ Desenvolvido por Davidson.
 </main>
 </div>
 
-<script src="script.js?v=20261215e"></script>
-<script src="pwa.js?v=20261215e"></script>
+<script src="script.js?v=20261215f"></script>
+<script src="pwa.js?v=20261215f"></script>
 </body>
 </html>

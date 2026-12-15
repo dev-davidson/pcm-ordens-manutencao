@@ -309,23 +309,30 @@ if (pageId === 'ordens') renderizarOrdens();
 }
 
 function formatarHorasMinutos(minutos) {
-const valor = parseFloat(minutos);
-if (!Number.isFinite(valor)) return '--';
-const totalMinutos = Math.round(valor);
-const horas = Math.floor(totalMinutos / 60);
-const mins = totalMinutos % 60;
-return `${horas}:${String(mins).padStart(2, '0')}`;
+const total = Math.round(parseFloat(minutos));
+if (!Number.isFinite(total)) return '--';
+if (total < 60) return total + ' min';
+return Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0') + ' h:min';
 }
 
 function converterHorasMinutosParaMinutos(texto) {
 const valor = String(texto ?? '').trim().replace(',', '.');
 if (!valor) return NaN;
+const minutosTexto = valor.match(/^(-?[\d.]+)\s*min$/i);
+if (minutosTexto) return parseFloat(minutosTexto[1]);
+const horasTexto = valor.match(/^(-?[\d.]+)\s*h$/i);
+if (horasTexto) return parseFloat(horasTexto[1]) * 60;
 const partes = valor.match(/^(-?\d+)(?:[:h](\d{1,2}))?$/i);
 if (partes && (valor.includes(':') || /h/i.test(valor))) {
 const sinal = partes[1].startsWith('-') ? -1 : 1;
 return sinal * (Math.abs(parseInt(partes[1], 10)) * 60 + parseInt(partes[2] || '0', 10));
 }
 return parseFloat(valor);
+}
+
+function converterHorasTextoParaHoras(texto) {
+const minutos = converterHorasMinutosParaMinutos(texto);
+return Number.isFinite(minutos) && /[:h]|min/i.test(String(texto)) ? minutos / 60 : parseFloat(String(texto).replace(',', '.'));
 }
 
 function atualizarDashboard() {
@@ -347,7 +354,7 @@ const ultimos = historico.slice(0, 5);
 recentList.innerHTML = ultimos.map(item => {
 const dataFormatada = new Date(item.timestamp).toLocaleString('pt-BR');
 const principais = Object.entries(item.resultados).slice(0, 2);
-const resumo = principais.map(([k, v]) => `${k}: ${(k === 'MTBF' || k === 'MTTR') ? formatarHorasMinutos(v) + ' h:min' : v}`).join(' | ');
+const resumo = principais.map(([k, v]) => `${k}: ${(k === 'MTBF' || k === 'MTTR') ? formatarHorasMinutos(v) : v}`).join(' | ');
 return `
 <div class="recent-item" onclick="visualizarHistorico(${item.id})">
 <div class="recent-info">
@@ -398,10 +405,10 @@ if (!container) return;
 const dadosTreemap = [];
 
 if (resultados['MTBF']) {
-dadosTreemap.push({ name: 'MTBF', value: parseFloat(resultados['MTBF']), category: 'Tempo médio entre falhas', unidade: 'h:min', formatar: (v) => formatarHorasMinutos(v) });
+dadosTreemap.push({ name: 'MTBF', value: parseFloat(resultados['MTBF']), category: 'Tempo médio entre falhas', unidade: '', formatar: (v) => formatarHorasMinutos(v) });
 }
 if (resultados['MTTR']) {
-dadosTreemap.push({ name: 'MTTR', value: parseFloat(resultados['MTTR']), category: 'Tempo médio de reparo', unidade: 'h:min', formatar: (v) => formatarHorasMinutos(v) });
+dadosTreemap.push({ name: 'MTTR', value: parseFloat(resultados['MTTR']), category: 'Tempo médio de reparo', unidade: '', formatar: (v) => formatarHorasMinutos(v) });
 }
 if (resultados['Confiabilidade']) {
 dadosTreemap.push({ name: 'Confiabilidade', value: parseFloat(resultados['Confiabilidade']), category: 'Probabilidade de operação sem falha', unidade: '%', formatar: (v) => v.toFixed(1) });
@@ -596,10 +603,10 @@ const custoManutencao = parseFloat(document.getElementById('custo_manutencao').v
 const valorAtivos = parseFloat(document.getElementById('valor_ativos').value);
 const realizado = parseFloat(document.getElementById('realizado').value);
 const programado = parseFloat(document.getElementById('programado').value);
-const hhExecutada = parseFloat(document.getElementById('hhExecutada').value);
-const hhPlanejada = parseFloat(document.getElementById('hhPlanejada').value);
-const cargaHorariaOS = parseFloat(document.getElementById('carga_horaria_os').value);
-const capacidadeHoras = parseFloat(document.getElementById('capacidade_horas').value);
+const hhExecutada = converterHorasTextoParaHoras(document.getElementById('hhExecutada').value);
+const hhPlanejada = converterHorasTextoParaHoras(document.getElementById('hhPlanejada').value);
+const cargaHorariaOS = converterHorasTextoParaHoras(document.getElementById('carga_horaria_os').value);
+const capacidadeHoras = converterHorasTextoParaHoras(document.getElementById('capacidade_horas').value);
 const osAtrasadas = parseFloat(document.getElementById('os_atrasadas').value);
 const totalOsBacklog = parseFloat(document.getElementById('total_os_backlog').value);
 
@@ -686,7 +693,7 @@ document.getElementById('gerar-pdf').style.display = 'block';
 function exibirResultados(resultados) {
 const div = document.getElementById('resultados');
 const unidades = {
-"MTBF": "h:min", "MTTR": "h:min", "Confiabilidade": "%", "CPMV": "%",
+"MTBF": "", "MTTR": "", "Confiabilidade": "%", "CPMV": "%",
 "Disponibilidade": "%", "FMP": "%", "Cumprimento Prog.": "%",
 "Backlog": "semanas", "Taxa Atraso": "%"
 };
@@ -736,7 +743,7 @@ return;
 
 lista.innerHTML = filtrados.map(item => {
 const dataCalc = new Date(item.timestamp).toLocaleString('pt-BR');
-const resumo = Object.entries(item.resultados).slice(0, 3).map(([k, v]) => `${k}: ${(k === 'MTBF' || k === 'MTTR') ? formatarHorasMinutos(v) + ' h:min' : v}`).join(' | ');
+const resumo = Object.entries(item.resultados).slice(0, 3).map(([k, v]) => `${k}: ${(k === 'MTBF' || k === 'MTTR') ? formatarHorasMinutos(v) : v}`).join(' | ');
 return `
 <li>
 <div>
@@ -846,7 +853,7 @@ const registro = historico.find(item =>
 const resultados = registro?.resultados || {};
 const fmt = (v, casas=2) => Number.isFinite(Number(v)) ? Number(v).toLocaleString('pt-BR',{minimumFractionDigits:casas,maximumFractionDigits:casas}) : 'Não informado';
 const unidade = {
-  'MTBF':'h:min','MTTR':'h:min','Confiabilidade':'%','CPMV':'%',
+  'MTBF':'','MTTR':'','Confiabilidade':'%','CPMV':'%',
   'Disponibilidade':'%','FMP':'%','Cumprimento Prog.':'%',
   'Backlog':'semanas','Taxa Atraso':'%'
 };
@@ -862,19 +869,19 @@ const definicoes = {
   'Taxa Atraso':['Percentual de ordens atrasadas','OS atrasadas ÷ total de OS × 100']
 };
 const entradas = [
-  ['Tempo de operação',formatarHorasMinutos(converterHorasMinutosParaMinutos(getValue('tempo_operacao'))),'h:min'],
+  ['Tempo de operação',formatarHorasMinutos(converterHorasMinutosParaMinutos(getValue('tempo_operacao'))) ,''],
   ['Número de paradas (MTBF)',getValue('falhas_mtbf'),'paradas'],
-  ['Tempo total de reparo',formatarHorasMinutos(converterHorasMinutosParaMinutos(getValue('tempo_reparo'))),'h:min'],
+  ['Tempo total de reparo',formatarHorasMinutos(converterHorasMinutosParaMinutos(getValue('tempo_reparo'))) ,''],
   ['Número de reparos (MTTR)',getValue('falhas_mttr'),'reparos'],
-  ['Intervalo t da confiabilidade',formatarHorasMinutos(converterHorasMinutosParaMinutos(getValue('t'))),'h:min'],
+  ['Intervalo t da confiabilidade',formatarHorasMinutos(converterHorasMinutosParaMinutos(getValue('t'))) ,''],
   ['Custo de manutenção',getValue('custo_manutencao'),'R$'],
   ['Valor dos ativos',getValue('valor_ativos'),'R$'],
   ['Preventivas realizadas',getValue('realizado'),'OS'],
   ['Preventivas programadas',getValue('programado'),'OS'],
   ['HH executadas',getValue('hhExecutada'),'HH'],
   ['HH planejadas',getValue('hhPlanejada'),'HH'],
-  ['Carga horária pendente',getValue('carga_horaria_os'),'HH'],
-  ['Capacidade semanal',getValue('capacidade_horas'),'HH/semana'],
+  ['Carga horária pendente',formatarHorasMinutos(converterHorasTextoParaHoras(getValue('carga_horaria_os')) * 60),''],
+  ['Capacidade semanal',formatarHorasMinutos(converterHorasTextoParaHoras(getValue('capacidade_horas')) * 60),''],
   ['OS atrasadas',getValue('os_atrasadas'),'OS'],
   ['Total de OS',getValue('total_os_backlog'),'OS']
 ];
@@ -922,7 +929,7 @@ if(y>245){doc.addPage();y=20;}
 doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(...escuro);
 doc.text('3. Critérios de cálculo e leitura',margem,y);
 const criterios = [
-'MTBF, MTTR e os tempos de entrada são apresentados em horas:minutos (h:min).',
+'Tempos abaixo de 60 são apresentados em minutos; de 60 em diante, em horas:minutos (h:min).',
 'A confiabilidade utiliza o modelo exponencial, que pressupõe taxa de falhas constante no intervalo analisado.',
 'O cumprimento da programação é calculado por HH executadas sobre HH planejadas.',
 'O backlog é expresso em semanas usando a capacidade semanal informada.',
