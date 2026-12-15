@@ -308,6 +308,15 @@ if (pageId === 'anotacoes') carregarAnotacoes();
 if (pageId === 'ordens') renderizarOrdens();
 }
 
+function formatarHorasMinutos(minutos) {
+const valor = parseFloat(minutos);
+if (!Number.isFinite(valor)) return '--';
+const totalMinutos = Math.round(valor);
+const horas = Math.floor(totalMinutos / 60);
+const mins = totalMinutos % 60;
+return `${horas}:${String(mins).padStart(2, '0')}`;
+}
+
 function atualizarDashboard() {
 carregarUltimosCalculos();
 atualizarCardsDashboard();
@@ -327,7 +336,7 @@ const ultimos = historico.slice(0, 5);
 recentList.innerHTML = ultimos.map(item => {
 const dataFormatada = new Date(item.timestamp).toLocaleString('pt-BR');
 const principais = Object.entries(item.resultados).slice(0, 2);
-const resumo = principais.map(([k, v]) => `${k}: ${v}`).join(' | ');
+const resumo = principais.map(([k, v]) => `${k}: ${(k === 'MTBF' || k === 'MTTR') ? formatarHorasMinutos(v) + ' h:min' : v}`).join(' | ');
 return `
 <div class="recent-item" onclick="visualizarHistorico(${item.id})">
 <div class="recent-info">
@@ -350,8 +359,8 @@ return;
 const ultimo = historico[0];
 const resultados = ultimo.resultados;
 
-document.getElementById('card-mtbf').textContent = resultados['MTBF'] ?? '--';
-document.getElementById('card-mttr').textContent = resultados['MTTR'] ?? '--';
+document.getElementById('card-mtbf').textContent = resultados['MTBF'] !== undefined ? formatarHorasMinutos(resultados['MTBF']) : '--';
+document.getElementById('card-mttr').textContent = resultados['MTTR'] !== undefined ? formatarHorasMinutos(resultados['MTTR']) : '--';
 document.getElementById('card-disponibilidade').textContent = resultados['Disponibilidade'] !== undefined ? resultados['Disponibilidade'] + '%' : '--';
 document.getElementById('card-confiabilidade').textContent = resultados['Confiabilidade'] !== undefined ? resultados['Confiabilidade'] + '%' : '--';
 }
@@ -378,10 +387,10 @@ if (!container) return;
 const dadosTreemap = [];
 
 if (resultados['MTBF']) {
-dadosTreemap.push({ name: 'MTBF', value: parseFloat(resultados['MTBF']), category: 'Tempo médio entre falhas', unidade: 'min', formatar: (v) => v.toFixed(2) });
+dadosTreemap.push({ name: 'MTBF', value: parseFloat(resultados['MTBF']), category: 'Tempo médio entre falhas', unidade: 'h:min', formatar: (v) => formatarHorasMinutos(v) });
 }
 if (resultados['MTTR']) {
-dadosTreemap.push({ name: 'MTTR', value: parseFloat(resultados['MTTR']), category: 'Tempo médio de reparo', unidade: 'min', formatar: (v) => v.toFixed(2) });
+dadosTreemap.push({ name: 'MTTR', value: parseFloat(resultados['MTTR']), category: 'Tempo médio de reparo', unidade: 'h:min', formatar: (v) => formatarHorasMinutos(v) });
 }
 if (resultados['Confiabilidade']) {
 dadosTreemap.push({ name: 'Confiabilidade', value: parseFloat(resultados['Confiabilidade']), category: 'Probabilidade de operação sem falha', unidade: '%', formatar: (v) => v.toFixed(1) });
@@ -666,7 +675,7 @@ document.getElementById('gerar-pdf').style.display = 'block';
 function exibirResultados(resultados) {
 const div = document.getElementById('resultados');
 const unidades = {
-"MTBF": "min", "MTTR": "min", "Confiabilidade": "%", "CPMV": "%",
+"MTBF": "h:min", "MTTR": "h:min", "Confiabilidade": "%", "CPMV": "%",
 "Disponibilidade": "%", "FMP": "%", "Cumprimento Prog.": "%",
 "Backlog": "semanas", "Taxa Atraso": "%"
 };
@@ -677,7 +686,7 @@ ${Object.entries(resultados).map(([k, v]) => `
 <div class="col-md-4 col-lg-3">
 <div class="card p-3 text-center">
 <small class="text-muted">${textoSeguro(k)}</small>
-<h3 class="mb-0">${textoSeguro(v)}</h3>
+<h3 class="mb-0">${textoSeguro((k === 'MTBF' || k === 'MTTR') ? formatarHorasMinutos(v) : v)}</h3>
 <small class="text-muted">${unidades[k] || ''}</small>
 </div>
 </div>
