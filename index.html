@@ -18,7 +18,7 @@
 <script src="https://unpkg.com/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link rel="stylesheet" href="style.css?v=20261215c">
+<link rel="stylesheet" href="style.css?v=20261215e">
 </head>
 <body>
 
@@ -256,8 +256,8 @@
 <div class="col-md-6">
 <div class="card p-3">
 <label><i class="fas fa-chart-line"></i> <strong>MTBF</strong></label>
-<label class="mt-2">Tempo de Operação (min):</label>
-<input type="number" id="tempo_operacao" class="form-control">
+<label class="mt-2">Tempo de Operação (h:min):</label>
+<input type="text" id="tempo_operacao" class="form-control" placeholder="Ex.: 720:00">
 <label class="mt-2">Total de Paradas:</label>
 <input type="number" id="falhas_mtbf" class="form-control">
 <small class="text-muted mt-2">MTBF = Tempo Operação / Paradas</small>
@@ -266,8 +266,8 @@
 <div class="col-md-6">
 <div class="card p-3">
 <label><i class="fas fa-tools"></i> <strong>MTTR</strong></label>
-<label class="mt-2">Tempo de Reparo (min):</label>
-<input type="number" id="tempo_reparo" class="form-control">
+<label class="mt-2">Tempo de Reparo (h:min):</label>
+<input type="text" id="tempo_reparo" class="form-control" placeholder="Ex.: 60:00">
 <label class="mt-2">Total de Paradas:</label>
 <input type="number" id="falhas_mttr" class="form-control">
 <small class="text-muted mt-2">MTTR = Tempo Reparo / Paradas</small>
@@ -276,8 +276,8 @@
 <div class="col-md-6">
 <div class="card p-3">
 <label><i class="fas fa-chart-line"></i> <strong>Confiabilidade</strong></label>
-<label class="mt-2">Tempo (t) para Confiabilidade:</label>
-<input type="number" step="0.01" id="t" class="form-control">
+<label class="mt-2">Tempo (t) para Confiabilidade (h:min):</label>
+<input type="text" id="t" class="form-control" placeholder="Ex.: 720:00">
 <small class="text-muted mt-2">Confiabilidade = e^(-t/MTBF) × 100</small>
 </div>
 </div>
@@ -2382,11 +2382,11 @@ def valor_copiar(v):
 linhas_indicadores = [
     [&quot;Equipamento&quot;, &quot;Geral - &quot; + periodo.replace(&quot;Período: &quot;, &quot;&quot;), &quot;O Dashboard é do período todo, não de um equipamento só.&quot;],
     [&quot;Data&quot;, datas.max().strftime(&quot;%d/%m/%Y&quot;) if len(datas) else &quot;—&quot;, &quot;Última data de manutenção do período.&quot;],
-    [&quot;Tempo de Operação (min)&quot;, valor_copiar(tempo_operacao_min), &quot;720 horas de referência x 60 = &quot; + fmt_h_min(tempo_operacao_min) + &quot; h:min.&quot;],
+    [&quot;Tempo de Operação (h:min)&quot;, fmt_h_min(tempo_operacao_min), &quot;720 horas de referência.&quot;],
     [&quot;Total de Paradas (MTBF)&quot;, str(total_paradas_mtbf), &quot;Quantidade de OMs corretivas.&quot;],
-    [&quot;Tempo de Reparo (min)&quot;, valor_copiar(tempo_reparo_total_min), &quot;Soma das durações válidas = &quot; + fmt_h_min(tempo_reparo_total_min) + &quot; h:min.&quot;],
+    [&quot;Tempo de Reparo (h:min)&quot;, fmt_h_min(tempo_reparo_total_min), &quot;Soma das durações válidas entre primeiro e último reporte.&quot;],
     [&quot;Total de Paradas (MTTR)&quot;, str(total_paradas_mttr), &quot;Quantidade de durações válidas usadas no MTTR.&quot;],
-    [&quot;Tempo (t) para Confiabilidade&quot;, valor_copiar(tempo_t_confiabilidade_min), &quot;Fixado em 720 horas = &quot; + fmt_h_min(tempo_t_confiabilidade_min) + &quot; h:min.&quot;],
+    [&quot;Tempo (t) para Confiabilidade (h:min)&quot;, fmt_h_min(tempo_t_confiabilidade_min), &quot;Fixado em 720 horas.&quot;],
     [&quot;MTBF (h:min) - resultado&quot;, fmt_h_min(mtbf_min), &quot;Conferência: o app calcula ao preencher os campos acima.&quot;],
     [&quot;MTTR (h:min) - resultado&quot;, fmt_h_min(mttr_min), &quot;Conferência: o app calcula ao preencher os campos acima.&quot;],
     [&quot;Confiabilidade (%) - resultado&quot;, valor_copiar(confiabilidade), &quot;Para t = 720 horas.&quot;],
@@ -2410,7 +2410,7 @@ linhas_indicadores = [
 ]
 
 story += [PageBreak(), section(&quot;VALORES PARA PREENCHER OS INDICADORES DO PCM PRO&quot;)]
-story += [Paragraph(&quot;Copie para a página &lt;b&gt;Indicadores&lt;/b&gt; do PCM Pro, na mesma ordem dos campos. Números com ponto decimal, como os campos aceitam. Linhas de resultado são conferência: o app calcula sozinho.&quot;, styles[&quot;SmallX&quot;]), Spacer(1, 3*mm)]
+story += [Paragraph(&quot;Copie para a página &lt;b&gt;Indicadores&lt;/b&gt; do PCM Pro, na mesma ordem dos campos. Tempos em horas:minutos (h:min), como os campos aceitam; os demais números com ponto decimal. Linhas de resultado são conferência: o app calcula sozinho.&quot;, styles[&quot;SmallX&quot;]), Spacer(1, 3*mm)]
 estilo_celula = ParagraphStyle(&quot;CelulaIndicadores&quot;, parent=styles[&quot;SmallX&quot;], fontSize=7.5, leading=9)
 dados_indicadores = [[Paragraph(f&quot;&lt;b&gt;{h}&lt;/b&gt;&quot;, estilo_celula) for h in [&quot;Campo nos Indicadores&quot;, &quot;Valor para copiar&quot;, &quot;Observação&quot;]]]
 for linha in linhas_indicadores:
@@ -2445,14 +2445,14 @@ print(&#x27;CONTEM: Dashboard gerencial com KPIs de manutenção, gráficos anal
 <strong>MTBF (Mean Time Between Failures)</strong>
 <p><strong>Tempo Médio Entre Falhas</strong> – Indica a confiabilidade do equipamento. Quanto maior, melhor.</p>
 <div class="formula">Fórmula: MTBF = Tempo Total de Operação / Número de Paradas</div>
-<small>Unidade: minutos (min)</small>
+<small>Unidade: horas:minutos (h:min)</small>
 </div>
 
 <div class="metrica-item">
 <strong>MTTR (Mean Time To Repair)</strong>
 <p><strong>Tempo Médio de Reparo</strong> – Mede a eficiência da equipe de manutenção. Quanto menor, melhor.</p>
 <div class="formula">Fórmula: MTTR = Tempo Total de Reparo / Número de Paradas</div>
-<small>Unidade: minutos (min)</small>
+<small>Unidade: horas:minutos (h:min)</small>
 </div>
 
 <div class="metrica-item">
@@ -2601,7 +2601,7 @@ Desenvolvido por Davidson.
 </main>
 </div>
 
-<script src="script.js?v=20261215c"></script>
-<script src="pwa.js?v=20261215c"></script>
+<script src="script.js?v=20261215e"></script>
+<script src="pwa.js?v=20261215e"></script>
 </body>
 </html>

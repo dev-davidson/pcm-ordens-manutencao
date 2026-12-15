@@ -317,6 +317,17 @@ const mins = totalMinutos % 60;
 return `${horas}:${String(mins).padStart(2, '0')}`;
 }
 
+function converterHorasMinutosParaMinutos(texto) {
+const valor = String(texto ?? '').trim().replace(',', '.');
+if (!valor) return NaN;
+const partes = valor.match(/^(-?\d+)(?:[:h](\d{1,2}))?$/i);
+if (partes && (valor.includes(':') || /h/i.test(valor))) {
+const sinal = partes[1].startsWith('-') ? -1 : 1;
+return sinal * (Math.abs(parseInt(partes[1], 10)) * 60 + parseInt(partes[2] || '0', 10));
+}
+return parseFloat(valor);
+}
+
 function atualizarDashboard() {
 carregarUltimosCalculos();
 atualizarCardsDashboard();
@@ -576,11 +587,11 @@ const equipamento = document.getElementById('equipamento').value || 'Não especi
 const data = document.getElementById('data').value || dataLocalISO();
 const notas = document.getElementById('notas').value || '';
 
-const tempoOperacao = parseFloat(document.getElementById('tempo_operacao').value);
+const tempoOperacao = converterHorasMinutosParaMinutos(document.getElementById('tempo_operacao').value);
 const falhasMTBF = parseFloat(document.getElementById('falhas_mtbf').value);
-const tempoReparo = parseFloat(document.getElementById('tempo_reparo').value);
+const tempoReparo = converterHorasMinutosParaMinutos(document.getElementById('tempo_reparo').value);
 const falhasMTTR = parseFloat(document.getElementById('falhas_mttr').value);
-const t = parseFloat(document.getElementById('t').value);
+const t = converterHorasMinutosParaMinutos(document.getElementById('t').value);
 const custoManutencao = parseFloat(document.getElementById('custo_manutencao').value);
 const valorAtivos = parseFloat(document.getElementById('valor_ativos').value);
 const realizado = parseFloat(document.getElementById('realizado').value);
@@ -851,11 +862,11 @@ const definicoes = {
   'Taxa Atraso':['Percentual de ordens atrasadas','OS atrasadas ÷ total de OS × 100']
 };
 const entradas = [
-  ['Tempo de operação',formatarHorasMinutos(getValue('tempo_operacao')),'h:min'],
+  ['Tempo de operação',formatarHorasMinutos(converterHorasMinutosParaMinutos(getValue('tempo_operacao'))),'h:min'],
   ['Número de paradas (MTBF)',getValue('falhas_mtbf'),'paradas'],
-  ['Tempo total de reparo',formatarHorasMinutos(getValue('tempo_reparo')),'h:min'],
+  ['Tempo total de reparo',formatarHorasMinutos(converterHorasMinutosParaMinutos(getValue('tempo_reparo'))),'h:min'],
   ['Número de reparos (MTTR)',getValue('falhas_mttr'),'reparos'],
-  ['Intervalo t da confiabilidade',formatarHorasMinutos(getValue('t')),'h:min'],
+  ['Intervalo t da confiabilidade',formatarHorasMinutos(converterHorasMinutosParaMinutos(getValue('t'))),'h:min'],
   ['Custo de manutenção',getValue('custo_manutencao'),'R$'],
   ['Valor dos ativos',getValue('valor_ativos'),'R$'],
   ['Preventivas realizadas',getValue('realizado'),'OS'],
@@ -911,7 +922,7 @@ if(y>245){doc.addPage();y=20;}
 doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(...escuro);
 doc.text('3. Critérios de cálculo e leitura',margem,y);
 const criterios = [
-'MTBF e MTTR são apresentados em horas:minutos (h:min); os dados de entrada continuam em minutos.',
+'MTBF, MTTR e os tempos de entrada são apresentados em horas:minutos (h:min).',
 'A confiabilidade utiliza o modelo exponencial, que pressupõe taxa de falhas constante no intervalo analisado.',
 'O cumprimento da programação é calculado por HH executadas sobre HH planejadas.',
 'O backlog é expresso em semanas usando a capacidade semanal informada.',
