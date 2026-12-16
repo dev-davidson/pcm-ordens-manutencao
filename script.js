@@ -1512,12 +1512,17 @@ function preencherIndicadoresColados(){
   const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const linhas=texto.split('\n').map(l=>l.trim()).filter(Boolean);
   const achar=(rotulos)=>{
-    for(const linha of linhas){
-      const nl=norm(linha);
+    for(let i=0;i<linhas.length;i++){
+      const linha=linhas[i];const nl=norm(linha);
       for(const r of rotulos){
         if(nl.startsWith(norm(r))){
           let resto=linha.slice(r.length).replace(/^[\s:\t|]+/,'').trim();
-          return resto;
+          if(resto && /\d/.test(resto))return resto;
+          // PDF copiado pode quebrar: valor na linha seguinte
+          for(let j=i+1;j<Math.min(i+3,linhas.length);j++){
+            if(/\d/.test(linhas[j]))return linhas[j].trim();
+          }
+          return resto||null;
         }
       }
     }
