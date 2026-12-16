@@ -1470,7 +1470,7 @@ function alinharDatasMapa52(){
   const aData=mapa52Linhas('alinha-data');
   if(!planos.length){status.textContent='Cole primeiro a coluna Manutenção da lista principal.';status.className='mapa52-status erro';return;}
   if(!aPlano.length||aPlano.length!==aData.length){status.textContent='Plano e Data da outra planilha precisam ter o mesmo nº de linhas.';status.className='mapa52-status erro';return;}
-  const usarEquip=aEquip.length===aPlano.length&&aEquip.some(v=>v);
+  const usarEquip=false;
   const chave=(plano,equip)=>String(plano).trim().toUpperCase()+(usarEquip?'|'+String(equip||'').trim().toUpperCase():'');
   const recentes=new Map();
   aPlano.forEach((plano,i)=>{
