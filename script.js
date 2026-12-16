@@ -1361,16 +1361,16 @@ function mapa52Ler(){
   }
   const cols={}; MAPA52_CAMPOS.forEach(c=>cols[c]=mapa52Linhas(c));
   const ano=parseInt(document.getElementById('mapa52-ano').value,10)||2027;
-  const dados=[];
+  const dados=[];const semData=[];
   for(let i=0;i<max;i++){
     const ft=parseInt(String(cols.ft[i]).replace(',','.'),10);
     const ultima=mapa52ParseData(cols.data[i]);
-    if(!ft||!ultima){status.textContent=`Linha ${i+1}: confira o FT e a data da última manutenção.`;status.className='mapa52-status erro';return null;}
+    if(!ft||!ultima){semData.push(cols.manutencao[i]||('linha '+(i+1)));continue;}
     const equipe=/eletr/i.test(String(cols.equipe[i]).normalize('NFD').replace(/[\u0300-\u036f]/g,''))?'Elétrica':'Mecânica';
     dados.push({plano:cols.manutencao[i],equipamento:cols.equipamento[i],descricao:cols.descricao[i],ft,equipe,ultima,semanas:mapa52Semanas(ultima,ft,ano)});
   }
-  status.textContent=`✓ ${dados.length} planos lidos para ${ano}.`;
-  status.className='mapa52-status ok';
+  status.textContent=semData.length?`✓ ${dados.length} planos lidos para ${ano}. Sem data/FT, ficaram fora do mapa: ${[...new Set(semData)].join(', ')}.`:`✓ ${dados.length} planos lidos para ${ano}.`;
+  status.className='mapa52-status '+(semData.length?'erro':'ok');
   mapa52Dados=dados;
   mapa52Salvar();
   return{dados,ano};
