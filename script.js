@@ -1296,3 +1296,159 @@ function baixarCodigoDashboardExecutivo(){
   a.click();
   URL.revokeObjectURL(url);
 }
+
+
+// ==================== MAPA 52 SEMANAS ====================
+const MAPA52_CAMPOS=['manutencao','equipamento','descricao','ft','equipe','data'];
+let mapa52Dados=[];
+function mapa52Linhas(id){
+  const el=document.getElementById('mapa52-'+id);
+  if(!el||!el.value.trim())return[];
+  const linhas=el.value.replace(/\r/g,'').split('\n').map(v=>v.trim());
+  while(linhas.length&&linhas[linhas.length-1]==='')linhas.pop();
+  return linhas;
+}
+function mapa52AtualizarContagens(){
+  const contagens=MAPA52_CAMPOS.map(c=>mapa52Linhas(c).length);
+  const max=Math.max(...contagens,0);
+  MAPA52_CAMPOS.forEach((c,i)=>{
+    const el=document.getElementById('mapa52-count-'+c);
+    if(!el)return;
+    el.textContent=contagens[i]?`✓ ${contagens[i]} linhas`:'';
+    el.classList.toggle('erro',max>0&&contagens[i]!==max);
+  });
+  return contagens;
+}
+function mapa52ParseData(txt){
+  if(!txt)return null;
+  let m=txt.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if(m)return new Date(+m[3],+m[2]-1,+m[1]);
+  m=txt.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if(m)return new Date(+m[1],+m[2]-1,+m[3]);
+  return null;
+}
+function mapa52Semanas(ultima,ft,ano){
+  const semanas=new Set();
+  if(!ultima||!ft||ft<=0)return semanas;
+  let d=new Date(ultima); d.setDate(d.getDate()+ft);
+  let guard=0;
+  while(d.getFullYear()<ano&&guard++<5000)d.setDate(d.getDate()+ft);
+  while(d.getFullYear()===ano&&guard++<5000){
+    const inicio=new Date(ano,0,1);
+    const semana=Math.min(52,Math.floor((d-inicio)/604800000)+1);
+    semanas.add(semana);
+    d.setDate(d.getDate()+ft);
+  }
+  return semanas;
+}
+function mapa52Ler(){
+  const contagens=mapa52AtualizarContagens();
+  const status=document.getElementById('mapa52-status');
+  const max=Math.max(...contagens,0);
+  if(!max){status.textContent='Cole as colunas primeiro.';status.className='mapa52-status erro';return null;}
+  if(contagens.some(c=>c!==max)){
+    const nomes={manutencao:'Manutenção',equipamento:'Equipamento',descricao:'Descrição',ft:'FT',equipe:'Equipe',data:'Data da última manutenção'};
+    const dif=MAPA52_CAMPOS.filter((c,i)=>contagens[i]!==max).map(c=>nomes[c]).join(', ');
+    status.textContent=`Colunas desalinhadas: ${dif}. Confira o nº de linhas de cada campo.`;
+    status.className='mapa52-status erro';return null;
+  }
+  const cols={}; MAPA52_CAMPOS.forEach(c=>cols[c]=mapa52Linhas(c));
+  const ano=parseInt(document.getElementById('mapa52-ano').value,10)||2027;
+  const dados=[];
+  for(let i=0;i<max;i++){
+    const ft=parseInt(String(cols.ft[i]).replace(',','.'),10);
+    const ultima=mapa52ParseData(cols.data[i]);
+    if(!ft||!ultima){status.textContent=`Linha ${i+1}: confira o FT e a data da última manutenção.`;status.className='mapa52-status erro';return null;}
+    const equipe=/eletr/i.test(cols.equipe[i])?'Elétrica':'Mecânica';
+    dados.push({plano:cols.manutencao[i],equipamento:cols.equipamento[i],descricao:cols.descricao[i],ft,equipe,ultima,semanas:mapa52Semanas(ultima,ft,ano)});
+  }
+  status.textContent=`✓ ${dados.length} planos lidos para ${ano}.`;
+  status.className='mapa52-status ok';
+  mapa52Dados=dados;
+  mapa52Salvar();
+  return{dados,ano};
+}
+function gerarMapa52(){
+  const r=mapa52Ler(); if(!r)return;
+  const filtro=document.getElementById('mapa52-filtro').value;
+  const linhas=r.dados.filter(d=>filtro==='Todas'||d.equipe===filtro);
+  document.getElementById('mapa52-previa-titulo').textContent=`Prévia do mapa — ${r.ano}${filtro==='Todas'?'':' • '+filtro}`;
+  let html='<table class="mapa52-table"><thead><tr><th>Plano • Equipamento • FT</th>';
+  for(let i=1;i<=52;i++)html+=`<th>${String(i).padStart(2,'0')}</th>`;
+  html+='</tr></thead><tbody>';
+  linhas.forEach(d=>{
+    html+=`<tr><td><strong>${d.plano} • ${d.equipamento}</strong><br><small>${d.descricao} • FT ${d.ft} • ${d.equipe}</small></td>`;
+    for(let i=1;i<=52;i++)html+=`<td><span class="mapa52-cell${d.semanas.has(i)?(d.equipe==='Elétrica'?' on-ele':' on-mec'):''}"></span></td>`;
+    html+='</tr>';
+  });
+  html+='</tbody></table>';
+  document.getElementById('mapa52-previa').innerHTML=linhas.length?html:'<p class="mapa52-hint">Nenhum plano dessa equipe.</p>';
+}
+function baixarPdfMapa52(equipe){
+  const r=mapa52Ler(); if(!r)return;
+  const linhas=r.dados.filter(d=>d.equipe===equipe);
+  if(!linhas.length){alert(`Nenhum plano da equipe ${equipe}.`);return;}
+  if(!window.jspdf?.jsPDF){alert('Biblioteca de PDF ainda carregando. Tente de novo em instantes.');return;}
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a3'});
+  const W=420,H=297,cor=equipe==='Elétrica'?[249,115,22]:[37,99,235];
+  const corNome=equipe==='Elétrica'?'laranja':'azul';
+  const porPagina=24;
+  for(let pagina=0;pagina*porPagina<linhas.length;pagina++){
+    if(pagina>0)doc.addPage('a3','landscape');
+    doc.setFillColor(15,23,42);doc.rect(0,0,W,22,'F');
+    doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(20);
+    doc.text(`MAPA DE 52 SEMANAS — ${r.ano}`,12,14);
+    doc.setFont('helvetica','normal');doc.setFontSize(11);
+    doc.text(`PCM Pro  •  Equipe ${equipe}  •  Cor ${corNome}: semanas previstas das manutenções da ${equipe}`,12,19.5);
+    doc.setFont('helvetica','bold');doc.text('S01-S52',W-12,14,{align:'right'});
+    const x0=12,labelW=118,weekW=(W-24-labelW)/52;let y=30;
+    doc.setTextColor(100,116,139);doc.setFontSize(8);
+    doc.text('Plano • Equipamento • Descrição • FT • Equipe',x0,y);
+    for(let i=0;i<52;i++)doc.text(String(i+1).padStart(2,'0'),x0+labelW+weekW*(i+.5),y,{align:'center'});
+    y+=4;
+    linhas.slice(pagina*porPagina,(pagina+1)*porPagina).forEach((d,idx)=>{
+      y+=8.2;
+      if(idx%2===0){doc.setFillColor(241,245,249);doc.rect(x0,y-6.7,W-24,8.2,'F');}
+      doc.setTextColor(15,23,42);doc.setFont('helvetica','bold');doc.setFontSize(8);
+      doc.text(`${d.plano} • ${d.equipamento}`,x0,y-2.5);
+      doc.setTextColor(100,116,139);doc.setFont('helvetica','normal');doc.setFontSize(7);
+      doc.text(`${String(d.descricao).slice(0,52)}  •  FT ${d.ft}  •  ${d.equipe}`,x0,y+1.2);
+      for(let i=1;i<=52;i++){
+        if(d.semanas.has(i)){
+          const x=x0+labelW+weekW*(i-1);
+          doc.setFillColor(...cor);doc.roundedRect(x+.4,y-5.2,weekW-.8,5.2,1,1,'F');
+          doc.setFillColor(255,255,255);doc.circle(x+weekW/2,y-2.6,.9,'F');
+        }
+      }
+      doc.setDrawColor(226,232,240);doc.line(x0,y+1.8,W-12,y+1.8);
+    });
+    doc.setTextColor(100,116,139);doc.setFontSize(9);
+    doc.text(`Legenda: célula ${corNome} marcada = semana prevista da manutenção da equipe ${equipe}`,12,H-10);
+    doc.text(`Página ${pagina+1}`,W-12,H-10,{align:'right'});
+  }
+  doc.save(`mapa-52-semanas-${r.ano}-${equipe==='Elétrica'?'eletrica':'mecanica'}.pdf`);
+}
+function mapa52Salvar(){
+  const dados={};MAPA52_CAMPOS.forEach(c=>dados[c]=document.getElementById('mapa52-'+c).value);
+  dados.ano=document.getElementById('mapa52-ano').value;
+  try{localStorage.setItem('pcmProMapa52',JSON.stringify(dados));}catch(e){}
+}
+function limparMapa52(){
+  MAPA52_CAMPOS.forEach(c=>document.getElementById('mapa52-'+c).value='');
+  mapa52Dados=[];mapa52AtualizarContagens();mapa52Salvar();
+  document.getElementById('mapa52-status').textContent='';
+  document.getElementById('mapa52-previa').innerHTML='<p class="mapa52-hint">Cole as colunas e clique em Gerar mapa.</p>';
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  try{
+    const salvo=JSON.parse(localStorage.getItem('pcmProMapa52')||'null');
+    if(salvo){MAPA52_CAMPOS.forEach(c=>{if(salvo[c])document.getElementById('mapa52-'+c).value=salvo[c];});
+      if(salvo.ano)document.getElementById('mapa52-ano').value=salvo.ano;}
+  }catch(e){}
+  MAPA52_CAMPOS.forEach(c=>{
+    const el=document.getElementById('mapa52-'+c);
+    if(el)el.addEventListener('input',()=>{mapa52AtualizarContagens();mapa52Salvar();});
+  });
+  mapa52AtualizarContagens();
+});
