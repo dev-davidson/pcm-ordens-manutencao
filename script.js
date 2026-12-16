@@ -1554,4 +1554,5 @@ function preencherIndicadoresColados(){
   status.textContent=`✓ ${preenchidos} campos preenchidos${faltando.length?'. Não reconheci: '+faltando.join(', '):''}. Calculando e salvando...`;
   status.style.color=faltando.length?'#d97706':'#16a34a';
   calcularMetricas();
+  status.textContent=`✓ ${preenchidos} campos preenchidos, calculados e salvos no histórico/Dashboard${faltando.length?'. Não reconheci: '+faltando.join(', '):''}.`;
 }
