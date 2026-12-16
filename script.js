@@ -1213,13 +1213,14 @@ function fazerBackupCompleto(){
   const dados={app:'pcm-4.0-dashboard',versao:1,usuario:usuarioAtual,geradoEm:new Date().toISOString(),
     ordens:lerOrdens(),
     anotacoes:lerListaLocalStorage(`pcm_anotacoes_${usuarioAtual}`),
-    historico:lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`)};
+    historico:lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`),
+    mapa52:(()=>{try{return JSON.parse(localStorage.getItem('pcmProMapa52')||'null');}catch(e){return null;}})()};
   const blob=new Blob([JSON.stringify(dados,null,2)],{type:'application/json;charset=utf-8;'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');
   a.href=url;a.download=`backup-pcm-${dataLocalISO()}.json`;a.click();URL.revokeObjectURL(url);
   const m=lerBackupMeta();m.ultimoBackup=new Date().toISOString();delete m.adiarAte;salvarBackupMeta(m);
   atualizarBackupUI();
-  alert(`Backup gerado com ${dados.ordens.length} ordens, ${dados.anotacoes.length} anotações e ${dados.historico.length} registros de histórico.`);
+  alert(`Backup gerado com ${dados.ordens.length} ordens, ${dados.anotacoes.length} anotações, ${dados.historico.length} registros de histórico${dados.mapa52?' e as colunas do Mapa 52 Semanas':''}.`);
 }
 function restaurarBackupCompleto(event){
   const file=event.target.files&&event.target.files[0];event.target.value='';
@@ -1238,10 +1239,16 @@ function restaurarBackupCompleto(event){
     salvarOrdens(ordens);
     salvarLocalStorage(`pcm_anotacoes_${usuarioAtual}`,anot);
     salvarLocalStorage(`historicoMetricas_${usuarioAtual}`,hist);
+    if(dados.mapa52){
+      try{localStorage.setItem('pcmProMapa52',JSON.stringify(dados.mapa52));}catch(e){}
+      ['manutencao','equipamento','descricao','ft','equipe','data'].forEach(c=>{const el=document.getElementById('mapa52-'+c);if(el&&dados.mapa52[c]!=null)el.value=dados.mapa52[c];});
+      if(dados.mapa52.ano)document.getElementById('mapa52-ano').value=dados.mapa52.ano;
+      if(typeof mapa52AtualizarContagens==='function')mapa52AtualizarContagens();
+    }
     if(typeof renderizarOrdens==='function')renderizarOrdens();
     if(typeof carregarAnotacoes==='function')carregarAnotacoes();
     if(typeof atualizarDashboard==='function')atualizarDashboard();
-    alert(`Backup restaurado (${modo}): agora são ${ordens.length} ordens, ${anot.length} anotações e ${hist.length} registros.`);
+    alert(`Backup restaurado (${modo}): agora são ${ordens.length} ordens, ${anot.length} anotações e ${hist.length} registros${dados.mapa52?', com as colunas do Mapa 52 Semanas':''}.`);
   };
   reader.readAsText(file);
 }
