@@ -3,9 +3,9 @@ const CACHE = 'pcm-pro-v14-20261216';
 const APP_SHELL = [
   './',
   './index.html',
-  './style.css?v=20261216h',
-  './script.js?v=20261216h',
-  './pwa.js?v=20261216h',
+  './style.css?v=20261216i',
+  './script.js?v=20261216i',
+  './pwa.js?v=20261216i',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',

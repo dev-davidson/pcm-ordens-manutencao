@@ -1503,3 +1503,55 @@ document.addEventListener('DOMContentLoaded',()=>{
     });
   });
 });
+
+// Colar última página do Dashboard Executivo nos Indicadores
+function preencherIndicadoresColados(){
+  const texto=document.getElementById('indicadores-colar').value||'';
+  const status=document.getElementById('indicadores-colar-status');
+  if(!texto.trim()){status.textContent='Cole a última página primeiro.';status.style.color='#dc2626';return;}
+  const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const linhas=texto.split('\n').map(l=>l.trim()).filter(Boolean);
+  const achar=(rotulos)=>{
+    for(const linha of linhas){
+      const nl=norm(linha);
+      for(const r of rotulos){
+        if(nl.startsWith(norm(r))){
+          let resto=linha.slice(r.length).replace(/^[\s:\t|]+/,'').trim();
+          return resto;
+        }
+      }
+    }
+    return null;
+  };
+  const tempo=v=>{if(!v)return null;const m=v.match(/\d+\s*:\s*\d{1,2}|\d+(?:[.,]\d+)?\s*min|\d+(?:[.,]\d+)?/);return m?m[0].replace(/\s+/g,''):null;};
+  const numero=v=>{if(!v)return null;const m=v.match(/\d+(?:[.,]\d+)?/);return m?m[0].replace(',','.'):null;};
+  const mapa=[
+    ['equipamento',['Equipamento'],v=>v.split(/\t|\s{2,}/)[0].trim()],
+    ['tempo_operacao',['Tempo de Operação'],tempo],
+    ['falhas_mtbf',['Total de Paradas (MTBF)'],numero],
+    ['tempo_reparo',['Tempo de Reparo'],tempo],
+    ['falhas_mttr',['Total de Paradas (MTTR)'],numero],
+    ['t',['Tempo (t) para Confiabilidade'],tempo],
+    ['realizado',['Preventiva Realizada'],numero],
+    ['programado',['Preventiva Programada'],numero],
+    ['hhExecutada',['HH Serviços Executados'],tempo],
+    ['hhPlanejada',['HH Serviços Planejados'],tempo],
+    ['carga_horaria_os',['Carga Horária Total'],tempo],
+    ['capacidade_horas',['Capacidade Disponível'],tempo],
+    ['os_atrasadas',['OS Atrasadas'],numero],
+    ['total_os_backlog',['Total de OS'],numero]
+  ];
+  let preenchidos=0;const faltando=[];
+  mapa.forEach(([id,rotulos,extrair])=>{
+    const bruto=achar(rotulos);
+    const valor=bruto!=null?extrair(bruto):null;
+    if(valor){document.getElementById(id).value=valor;preenchidos++;}
+    else faltando.push(rotulos[0]);
+  });
+  const dataBruta=achar(['Data']);
+  if(dataBruta){const m=dataBruta.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(m){document.getElementById('data').value=`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;preenchidos++;}}
+  if(!preenchidos){status.textContent='Não reconheci os campos. Confira se colou a última página inteira.';status.style.color='#dc2626';return;}
+  status.textContent=`✓ ${preenchidos} campos preenchidos${faltando.length?'. Não reconheci: '+faltando.join(', '):''}. Calculando e salvando...`;
+  status.style.color=faltando.length?'#d97706':'#16a34a';
+  calcularMetricas();
+}
