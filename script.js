@@ -1459,3 +1459,47 @@ document.addEventListener('DOMContentLoaded',()=>{
   });
   mapa52AtualizarContagens();
 });
+
+// Alinhar datas da outra planilha pelo plano (e equipamento, se colado)
+function alinharDatasMapa52(){
+  const status=document.getElementById('mapa52-alinha-status');
+  const planos=mapa52Linhas('manutencao');
+  const equipamentos=mapa52Linhas('equipamento');
+  const aPlano=mapa52Linhas('alinha-plano');
+  const aEquip=mapa52Linhas('alinha-equipamento');
+  const aData=mapa52Linhas('alinha-data');
+  if(!planos.length){status.textContent='Cole primeiro a coluna Manutenção da lista principal.';status.className='mapa52-status erro';return;}
+  if(!aPlano.length||aPlano.length!==aData.length){status.textContent='Plano e Data da outra planilha precisam ter o mesmo nº de linhas.';status.className='mapa52-status erro';return;}
+  const usarEquip=aEquip.length===aPlano.length&&aEquip.some(v=>v);
+  const chave=(plano,equip)=>String(plano).trim().toUpperCase()+(usarEquip?'|'+String(equip||'').trim().toUpperCase():'');
+  const recentes=new Map();
+  aPlano.forEach((plano,i)=>{
+    const data=mapa52ParseData(aData[i]);
+    if(!data)return;
+    const k=chave(plano,aEquip[i]);
+    if(!recentes.has(k)||data>recentes.get(k))recentes.set(k,data);
+  });
+  const fmt=d=>String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();
+  const atuais=mapa52Linhas('data');
+  const faltando=[];
+  const novas=planos.map((plano,i)=>{
+    const data=recentes.get(chave(plano,equipamentos[i]));
+    if(!data){faltando.push(plano);return atuais[i]||'';}
+    return fmt(data);
+  });
+  document.getElementById('mapa52-data').value=novas.join('\n');
+  mapa52AtualizarContagens();mapa52Salvar();
+  const achados=planos.length-faltando.length;
+  status.textContent=faltando.length?`✓ Datas alinhadas para ${achados} de ${planos.length} planos. Sem data encontrada: ${[...new Set(faltando)].join(', ')}.`:`✓ Datas alinhadas para todos os ${planos.length} planos.`;
+  status.className='mapa52-status '+(faltando.length?'erro':'ok');
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  ['alinha-plano','alinha-equipamento','alinha-data'].forEach(c=>{
+    const el=document.getElementById('mapa52-'+c);
+    if(el)el.addEventListener('input',()=>{
+      const n=mapa52Linhas(c).length;
+      const s=document.getElementById('mapa52-count-'+c);
+      if(s)s.textContent=n?`✓ ${n} linhas`:'';
+    });
+  });
+});
