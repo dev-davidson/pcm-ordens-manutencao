@@ -1359,7 +1359,7 @@ function mapa52Ler(){
     const ft=parseInt(String(cols.ft[i]).replace(',','.'),10);
     const ultima=mapa52ParseData(cols.data[i]);
     if(!ft||!ultima){status.textContent=`Linha ${i+1}: confira o FT e a data da última manutenção.`;status.className='mapa52-status erro';return null;}
-    const equipe=/eletr/i.test(cols.equipe[i])?'Elétrica':'Mecânica';
+    const equipe=/eletr/i.test(String(cols.equipe[i]).normalize('NFD').replace(/[\u0300-\u036f]/g,''))?'Elétrica':'Mecânica';
     dados.push({plano:cols.manutencao[i],equipamento:cols.equipamento[i],descricao:cols.descricao[i],ft,equipe,ultima,semanas:mapa52Semanas(ultima,ft,ano)});
   }
   status.textContent=`✓ ${dados.length} planos lidos para ${ano}.`;

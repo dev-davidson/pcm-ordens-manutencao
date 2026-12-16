@@ -18,7 +18,7 @@
 <script src="https://unpkg.com/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link rel="stylesheet" href="style.css?v=20261216b">
+<link rel="stylesheet" href="style.css?v=20261216c">
 </head>
 <body>
 
@@ -106,40 +106,6 @@
     <i class="fab fa-python"></i>
     <span>Códigos Python</span>
 </a>
-
-<!-- PÁGINA MAPA 52 SEMANAS -->
-<div id="page-mapa52" class="page mapa52-page">
-<div class="mapa52-card">
-<h3><i class="fas fa-calendar-alt"></i> Mapa de 52 Semanas</h3>
-<p class="mapa52-sub">Cole coluna por coluna, de qualquer planilha, e gere o mapa do ano em PDF.</p>
-<h4>1. Cole cada coluna no seu campo</h4>
-<div class="mapa52-cols">
-<div class="mapa52-col"><label>Manutenção</label><textarea id="mapa52-manutencao" rows="8" placeholder="LIMI001&#10;LIMP001"></textarea><small id="mapa52-count-manutencao"></small></div>
-<div class="mapa52-col"><label>Equipamento</label><textarea id="mapa52-equipamento" rows="8" placeholder="BBA019LI"></textarea><small id="mapa52-count-equipamento"></small></div>
-<div class="mapa52-col mapa52-col-desc"><label>Descrição do plano</label><textarea id="mapa52-descricao" rows="8" placeholder="INSPEÇÃO..."></textarea><small id="mapa52-count-descricao"></small></div>
-<div class="mapa52-col mapa52-col-ft"><label>FT</label><textarea id="mapa52-ft" rows="8" placeholder="7&#10;22"></textarea><small id="mapa52-count-ft"></small></div>
-<div class="mapa52-col"><label>Equipe</label><textarea id="mapa52-equipe" rows="8" placeholder="Mecânica&#10;Elétrica"></textarea><small id="mapa52-count-equipe"></small></div>
-<div class="mapa52-col"><label>Data da última manutenção</label><textarea id="mapa52-data" rows="8" placeholder="28/12/2026"></textarea><small id="mapa52-count-data"></small></div>
-</div>
-<p class="mapa52-hint">Todas as colunas com o mesmo nº de linhas = dados alinhados. Se alguma ficar diferente, o app avisa qual.</p>
-<div id="mapa52-status" class="mapa52-status"></div>
-</div>
-<div class="mapa52-card">
-<h4>2. Ano do mapa (digite o ano)</h4>
-<div class="mapa52-actions">
-<input id="mapa52-ano" type="number" min="2020" max="2100" value="2027" aria-label="Ano do mapa">
-<select id="mapa52-filtro" aria-label="Equipe da prévia"><option value="Mecânica">Mecânica</option><option value="Elétrica">Elétrica</option><option value="Todas">Todas</option></select>
-<button type="button" class="btn btn-primary" onclick="gerarMapa52()">Gerar mapa</button>
-<button type="button" class="btn mapa52-btn-mec" onclick="baixarPdfMapa52('Mecânica')">PDF Mecânica</button>
-<button type="button" class="btn mapa52-btn-ele" onclick="baixarPdfMapa52('Elétrica')">PDF Elétrica</button>
-<button type="button" class="btn btn-outline-light" onclick="limparMapa52()">Limpar</button>
-</div>
-</div>
-<div class="mapa52-card">
-<h4 id="mapa52-previa-titulo">Prévia do mapa</h4>
-<div id="mapa52-previa" class="mapa52-previa"><p class="mapa52-hint">Cole as colunas e clique em Gerar mapa.</p></div>
-</div>
-</div>
 
 <!-- PÁGINA DASHBOARD EXECUTIVO -->
 <a href="#" class="nav-item" data-page="dashboard-executivo">
@@ -1989,6 +1955,40 @@ plt.show()
 <!-- ----------------------------------------------------------------------------- -->
 
 
+<!-- PÁGINA MAPA 52 SEMANAS -->
+<div id="page-mapa52" class="page mapa52-page">
+<div class="mapa52-card">
+<h3><i class="fas fa-calendar-alt"></i> Mapa de 52 Semanas</h3>
+<p class="mapa52-sub">Cole coluna por coluna, de qualquer planilha, e gere o mapa do ano em PDF.</p>
+<h4>1. Cole cada coluna no seu campo</h4>
+<div class="mapa52-cols">
+<div class="mapa52-col"><label>Manutenção</label><textarea id="mapa52-manutencao" rows="8" placeholder="LIMI001&#10;LIMP001"></textarea><small id="mapa52-count-manutencao"></small></div>
+<div class="mapa52-col"><label>Equipamento</label><textarea id="mapa52-equipamento" rows="8" placeholder="BBA019LI"></textarea><small id="mapa52-count-equipamento"></small></div>
+<div class="mapa52-col mapa52-col-desc"><label>Descrição do plano</label><textarea id="mapa52-descricao" rows="8" placeholder="INSPEÇÃO..."></textarea><small id="mapa52-count-descricao"></small></div>
+<div class="mapa52-col mapa52-col-ft"><label>FT</label><textarea id="mapa52-ft" rows="8" placeholder="7&#10;22"></textarea><small id="mapa52-count-ft"></small></div>
+<div class="mapa52-col"><label>Equipe</label><textarea id="mapa52-equipe" rows="8" placeholder="Mecânica&#10;Elétrica"></textarea><small id="mapa52-count-equipe"></small></div>
+<div class="mapa52-col"><label>Data da última manutenção</label><textarea id="mapa52-data" rows="8" placeholder="28/12/2026"></textarea><small id="mapa52-count-data"></small></div>
+</div>
+<p class="mapa52-hint">Todas as colunas com o mesmo nº de linhas = dados alinhados. Se alguma ficar diferente, o app avisa qual.</p>
+<div id="mapa52-status" class="mapa52-status"></div>
+</div>
+<div class="mapa52-card">
+<h4>2. Ano do mapa (digite o ano)</h4>
+<div class="mapa52-actions">
+<input id="mapa52-ano" type="number" min="2020" max="2100" value="2027" aria-label="Ano do mapa">
+<select id="mapa52-filtro" aria-label="Equipe da prévia"><option value="Mecânica">Mecânica</option><option value="Elétrica">Elétrica</option><option value="Todas">Todas</option></select>
+<button type="button" class="btn btn-primary" onclick="gerarMapa52()">Gerar mapa</button>
+<button type="button" class="btn mapa52-btn-mec" onclick="baixarPdfMapa52('Mecânica')">PDF Mecânica</button>
+<button type="button" class="btn mapa52-btn-ele" onclick="baixarPdfMapa52('Elétrica')">PDF Elétrica</button>
+<button type="button" class="btn btn-outline-light" onclick="limparMapa52()">Limpar</button>
+</div>
+</div>
+<div class="mapa52-card">
+<h4 id="mapa52-previa-titulo">Prévia do mapa</h4>
+<div id="mapa52-previa" class="mapa52-previa"><p class="mapa52-hint">Cole as colunas e clique em Gerar mapa.</p></div>
+</div>
+</div>
+
 <!-- PÁGINA DASHBOARD EXECUTIVO -->
 <div id="page-dashboard-executivo" class="page">
 <div class="documentacao-card">
@@ -2644,7 +2644,7 @@ Desenvolvido por Davidson.
 </main>
 </div>
 
-<script src="script.js?v=20261216b"></script>
-<script src="pwa.js?v=20261216b"></script>
+<script src="script.js?v=20261216c"></script>
+<script src="pwa.js?v=20261216c"></script>
 </body>
 </html>
