@@ -715,6 +715,7 @@ ${Object.entries(resultados).map(([k, v]) => `
 
 function salvarResultados(dados) {
 let historico = lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`);
+if(window.__colarIndicadores){historico=historico.filter(h=>!(h.equipamento===dados.equipamento&&h.data===dados.data));}
 historico.unshift(dados);
 // Mantém o histórico completo; faça exportações periódicas como cópia de segurança.
 salvarLocalStorage(`historicoMetricas_${usuarioAtual}`, historico);
@@ -1531,7 +1532,7 @@ function preencherIndicadoresColados(){
   const tempo=v=>{if(!v)return null;const m=v.match(/\d+\s*:\s*\d{1,2}|\d+(?:[.,]\d+)?\s*min|\d+(?:[.,]\d+)?/);return m?m[0].replace(/\s+/g,''):null;};
   const numero=v=>{if(!v)return null;const m=v.match(/\d+(?:[.,]\d+)?/);return m?m[0].replace(',','.'):null;};
   const mapa=[
-    ['equipamento',['Equipamento'],v=>v.split(/\t|\s{2,}/)[0].trim()],
+    ['equipamento',['Equipamento'],v=>v.split(/\t|\s{2,}|O Dashboard é do período/)[0].trim()],
     ['tempo_operacao',['Tempo de Operação'],tempo],
     ['falhas_mtbf',['Total de Paradas (MTBF)'],numero],
     ['tempo_reparo',['Tempo de Reparo'],tempo],
@@ -1558,6 +1559,6 @@ function preencherIndicadoresColados(){
   if(!preenchidos){status.textContent='Não reconheci os campos. Confira se colou a última página inteira.';status.style.color='#dc2626';return;}
   status.textContent=`✓ ${preenchidos} campos preenchidos${faltando.length?'. Não reconheci: '+faltando.join(', '):''}. Calculando e salvando...`;
   status.style.color=faltando.length?'#d97706':'#16a34a';
-  calcularMetricas();
+  window.__colarIndicadores=true;calcularMetricas();window.__colarIndicadores=false;
   status.textContent=`✓ ${preenchidos} campos preenchidos, calculados e salvos no histórico/Dashboard${faltando.length?'. Não reconheci: '+faltando.join(', '):''}.`;
 }
