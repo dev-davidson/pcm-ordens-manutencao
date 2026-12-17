@@ -307,6 +307,7 @@ if (pageId === 'historico') exibirHistorico();
 if (pageId === 'anotacoes') carregarAnotacoes();
 if (pageId === 'ordens') renderizarOrdens();
 if (pageId === 'equipamentos') renderizarEquipamentos();
+if (pageId === 'planos') renderizarPlanos();
 }
 
 function formatarHorasMinutos(minutos) {
@@ -1173,6 +1174,317 @@ function exportarEquipamentosCSV(){
   URL.revokeObjectURL(url);
 }
 
+
+// ==================== PLANOS DE MANUTENÇÃO ====================
+// Plano preventivo com FT em dias: próxima = última manutenção + FT.
+// O plano gera a ordem preventiva; ao concluir a ordem gerada, a data da
+// última manutenção do plano anda para a data de conclusão.
+function chavePlanos(){ return `pcm_planos_${usuarioAtual}`; }
+function lerPlanos(){ return lerListaLocalStorage(chavePlanos()); }
+function salvarPlanos(lista){ const ok=salvarLocalStorage(chavePlanos(), lista); if(ok)marcarDadosAlterados('planos'); return ok; }
+function equipeValidaPlano(v){
+  const n=normalizarTextoEq(v);
+  return n.startsWith('eletr') ? 'Elétrica' : 'Mecânica';
+}
+function planoProximaData(plano){
+  const ft=parseInt(plano?.ft,10);
+  const ultima=mapa52ParseData(String(plano?.ultimaData||''));
+  if(!ultima||!Number.isFinite(ft)||ft<=0) return null;
+  const d=new Date(ultima); d.setDate(d.getDate()+ft);
+  return d;
+}
+function planoStatus(plano){
+  const proxima=planoProximaData(plano);
+  if(!proxima) return {classe:'semdata',rotulo:'Sem data/FT',dias:null,proxima:null};
+  const hoje=new Date(); hoje.setHours(0,0,0,0);
+  const dias=Math.round((proxima-hoje)/86400000);
+  if(dias<0) return {classe:'vencido',rotulo:`Vencido há ${-dias} dia${dias===-1?'':'s'}`,dias,proxima};
+  if(dias===0) return {classe:'vence7',rotulo:'Vence hoje',dias,proxima};
+  if(dias<=7) return {classe:'vence7',rotulo:`Vence em ${dias} dia${dias===1?'':'s'}`,dias,proxima};
+  return {classe:'emdia',rotulo:'Em dia',dias,proxima};
+}
+function dataBRPlano(d){
+  if(!d) return '—';
+  const dt=(d instanceof Date)?d:mapa52ParseData(String(d));
+  if(!dt) return String(d);
+  return String(dt.getDate()).padStart(2,'0')+'/'+String(dt.getMonth()+1).padStart(2,'0')+'/'+dt.getFullYear();
+}
+function ordemAbertaDoPlano(plano,proximaISO,ordens){
+  return (ordens||lerOrdens()).find(o=>o.planoId===plano.id
+    && o.planoDataPrevista===proximaISO
+    && !['Concluída','Encerrada','Cancelada'].includes(o.status));
+}
+function renderizarPlanos(){
+  const lista=lerPlanos();
+  const busca=normalizarTextoEq(document.getElementById('pl-busca')?.value||'');
+  const equipeFiltro=document.getElementById('pl-filtro-equipe')?.value||'';
+  const statusFiltro=document.getElementById('pl-filtro-status')?.value||'';
+  const comStatus=lista.map(p=>({p,st:planoStatus(p)}));
+  const setTxt=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
+  setTxt('pl-total',lista.length);
+  setTxt('pl-total-vencidos',comStatus.filter(x=>x.st.classe==='vencido').length);
+  setTxt('pl-total-7dias',comStatus.filter(x=>x.st.classe==='vence7').length);
+  setTxt('pl-total-emdia',comStatus.filter(x=>x.st.classe==='emdia').length);
+  const ordemClasse={vencido:0,vence7:1,emdia:2,semdata:3};
+  const filtrados=comStatus
+    .filter(({p,st})=>(!equipeFiltro||equipeValidaPlano(p.equipe)===equipeFiltro)
+      &&(!statusFiltro||st.classe===statusFiltro)
+      &&(!busca||[p.codigo,p.equipamento,p.descricao,p.tarefas].some(x=>normalizarTextoEq(x).includes(busca))))
+    .sort((a,b)=>ordemClasse[a.st.classe]-ordemClasse[b.st.classe]
+      ||((a.st.proxima?a.st.proxima.getTime():Infinity)-(b.st.proxima?b.st.proxima.getTime():Infinity))
+      ||String(a.p.codigo||'').localeCompare(String(b.p.codigo||''),'pt-BR',{numeric:true}));
+  const tbody=document.getElementById('pl-tabela');
+  if(!tbody) return;
+  if(!filtrados.length){
+    tbody.innerHTML=`<tr><td colspan="9" class="om-empty">${lista.length?'Nenhum plano encontrado para os filtros selecionados.':'Nenhum plano cadastrado. Clique em “Novo plano” ou importe as colunas no padrão do Mapa 52 Semanas.'}</td></tr>`;
+    return;
+  }
+  tbody.innerHTML=filtrados.map(({p,st})=>{
+    const aberta=st.proxima?ordemAbertaDoPlano(p,dataLocalISO(st.proxima)):null;
+    return `<tr>
+    <td><span class="eq-tag">${escapeHtml(p.codigo)}</span>${p.descricao?`<br><small class="text-muted">${escapeHtml(p.descricao)}</small>`:''}</td>
+    <td>${escapeHtml(p.equipamento||'—')}</td>
+    <td><span class="pl-equipe ${escapeHtml(equipeValidaPlano(p.equipe))}">${escapeHtml(equipeValidaPlano(p.equipe))}</span></td>
+    <td>${escapeHtml(p.ft||'—')} dias</td>
+    <td>${escapeHtml(dataBRPlano(p.ultimaData))}</td>
+    <td><strong>${escapeHtml(dataBRPlano(st.proxima))}</strong>${aberta?`<br><small class="text-muted">Ordem ${escapeHtml(aberta.numero||'')} aberta</small>`:''}</td>
+    <td><span class="pl-status ${st.classe}">${escapeHtml(st.rotulo)}</span></td>
+    <td>${Number(p.hhPrevista||0)?escapeHtml(formatarHorasMinutos(Number(p.hhPrevista)*60)):'—'}</td>
+    <td><button class="om-icon-btn" title="Gerar ordem preventiva" onclick="gerarOrdemDoPlano('${p.id}')"><i class="fas fa-clipboard-list"></i></button><button class="om-icon-btn" title="Editar" onclick="novoPlano('${p.id}')"><i class="fas fa-edit"></i></button><button class="om-icon-btn" title="Excluir" onclick="excluirPlano('${p.id}')"><i class="fas fa-trash"></i></button></td>
+  </tr>`;}).join('');
+}
+function novoPlano(id=null){
+  const area=document.getElementById('pl-form-area');
+  const atual=id?lerPlanos().find(p=>p.id===id):null;
+  const v=(k)=>escapeHtml(atual?.[k]??'');
+  const opcoesEq=lerEquipamentos().map(e=>`<option value="${escapeHtml(e.tag)}">${escapeHtml(e.tag)}${e.nome?' — '+escapeHtml(e.nome):''}</option>`).join('');
+  area.innerHTML=`<section class="om-form" id="pl-editor"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><h3><i class="fas fa-calendar-check"></i> ${atual?'Editar plano':'Novo plano de manutenção'}</h3><button class="btn btn-sm btn-outline-light" onclick="fecharFormPlano()">Fechar</button></div>
+  <form id="form-pl" onsubmit="salvarPlano(event, ${atual?`'${atual.id}'`:'null'})"><div class="om-form-grid">
+  <div><label>Código / Nome do plano *</label><input class="form-control" name="codigo" value="${v('codigo')}" required maxlength="80" placeholder="Ex.: PM-001"></div>
+  <div><label>Equipamento (tag) *</label><input class="form-control" name="equipamento" value="${v('equipamento')}" required maxlength="120" list="pl-equipamentos" placeholder="Tag do cadastro ou texto livre"><datalist id="pl-equipamentos">${opcoesEq}</datalist></div>
+  <div><label>Equipe</label><select class="form-control" name="equipe">${['Mecânica','Elétrica'].map(x=>`<option ${equipeValidaPlano(atual?.equipe)===x?'selected':''}>${x}</option>`).join('')}</select></div>
+  <div class="om-span-2"><label>Descrição do serviço</label><input class="form-control" name="descricao" value="${v('descricao')}" maxlength="300" placeholder="Ex.: Inspeção e lubrificação geral"></div>
+  <div><label>FT — faixa de tempo (dias) *</label><input class="form-control" name="ft" type="number" min="1" step="1" value="${v('ft')}" required placeholder="Ex.: 90"></div>
+  <div><label>Tempo estimado — HH prevista (horas)</label><input class="form-control" name="hhPrevista" type="number" min="0" step="0.01" value="${v('hhPrevista')}" placeholder="Ex.: 2,5"></div>
+  <div><label>Data da última manutenção</label><input class="form-control" name="ultimaData" type="date" value="${v('ultimaData')}"></div>
+  <div class="om-span-2"><label>Tarefas / checklist (uma por linha)</label><textarea class="form-control" name="tarefas" maxlength="3000" placeholder="Verificar nível de óleo&#10;Inspecionar correias&#10;Limpar e lubrificar">${v('tarefas')}</textarea></div>
+  </div><div class="om-actions"><button class="btn btn-primary" type="submit"><i class="fas fa-save"></i> Salvar plano</button><button class="btn btn-outline-light" type="button" onclick="fecharFormPlano()">Cancelar</button></div></form></section>`;
+  area.scrollIntoView({behavior:'smooth',block:'start'});
+  area.querySelector('input[name="codigo"]')?.focus();
+}
+function salvarPlano(event,id){
+  event.preventDefault();
+  const dados=Object.fromEntries(new FormData(event.target).entries());
+  dados.codigo=String(dados.codigo||'').trim();
+  dados.equipamento=String(dados.equipamento||'').trim();
+  dados.descricao=String(dados.descricao||'').trim();
+  dados.tarefas=String(dados.tarefas||'').trim();
+  dados.equipe=equipeValidaPlano(dados.equipe);
+  dados.ft=parseInt(dados.ft,10);
+  dados.hhPrevista=Number(String(dados.hhPrevista||'0').replace(',','.'))||0;
+  dados.ultimaData=String(dados.ultimaData||'').trim();
+  if(!dados.codigo||!dados.equipamento){alert('Informe o código do plano e o equipamento.');return;}
+  if(!Number.isFinite(dados.ft)||dados.ft<=0){alert('Informe o FT em dias (maior que zero). É ele que manda na periodicidade.');return;}
+  if(dados.hhPrevista<0){alert('O tempo estimado não pode ser negativo.');return;}
+  const lista=lerPlanos();
+  const chave=normalizarTextoEq(dados.codigo)+'|'+normalizarTextoEq(dados.equipamento);
+  const duplicado=lista.find(p=>normalizarTextoEq(p.codigo)+'|'+normalizarTextoEq(p.equipamento)===chave&&p.id!==id);
+  if(duplicado){alert(`Já existe o plano “${duplicado.codigo}” para o equipamento “${duplicado.equipamento}”.`);return;}
+  const agora=new Date().toISOString();
+  if(id){
+    const i=lista.findIndex(p=>p.id===id);
+    if(i<0){alert('Plano não encontrado.');return;}
+    lista[i]={...lista[i],...dados,atualizadaEm:agora};
+  }else{
+    lista.unshift({id:`pl_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,...dados,criadaEm:agora,atualizadaEm:agora});
+  }
+  if(salvarPlanos(lista)){fecharFormPlano();renderizarPlanos();alert(id?'Plano atualizado com sucesso.':'Plano cadastrado com sucesso.');}
+}
+function fecharFormPlano(){document.getElementById('pl-form-area').innerHTML='';}
+function excluirPlano(id){
+  const plano=lerPlanos().find(p=>p.id===id);
+  if(!plano) return;
+  if(!confirm(`Excluir o plano ${plano.codigo} — ${plano.equipamento}?\n\nAs ordens já geradas NÃO serão excluídas.`)) return;
+  if(salvarPlanos(lerPlanos().filter(p=>p.id!==id))) renderizarPlanos();
+}
+function montarOrdemDoPlano(plano,ordens){
+  const st=planoStatus(plano);
+  if(!st.proxima) return {erro:`O plano ${plano.codigo} está sem data da última manutenção ou sem FT. Preencha para gerar a ordem.`};
+  const proximaISO=dataLocalISO(st.proxima);
+  const aberta=ordemAbertaDoPlano(plano,proximaISO,ordens);
+  if(aberta) return {duplicada:aberta,proximaISO};
+  const eq=lerEquipamentos().find(e=>normalizarTextoEq(e.tag)===normalizarTextoEq(plano.equipamento));
+  const ano=new Date().getFullYear();
+  const numeros=ordens.map(o=>Number(String(o.numero||'').split('-').pop())).filter(Number.isFinite);
+  const tarefas=String(plano.tarefas||'').split(/\r?\n/).map(t=>t.trim()).filter(Boolean);
+  const descricao=[`Preventiva do plano ${plano.codigo}${plano.descricao?' — '+plano.descricao:''}`,
+    ...(tarefas.length?['','Checklist:',...tarefas.map(t=>'☐ '+t)]:[])].join('\n');
+  const agora=new Date().toISOString();
+  return {ordem:{
+    id:`om_${Date.now()}_${Math.random().toString(36).slice(2,8)}_${ordens.length}`,
+    numero:`OM-${ano}-${String(Math.max(0,...numeros)+1).padStart(4,'0')}`,
+    dataAbertura:dataLocalISO(),
+    equipamento:eq?(eq.nome?`${eq.tag} - ${eq.nome}`:eq.tag):plano.equipamento,
+    setor:eq?.area||'',
+    tipo:'Preventiva',
+    prioridade:(st.classe==='vencido'||eq?.criticidade==='Alta')?'Alta':'Média',
+    solicitante:`PCM — Plano ${plano.codigo}`,
+    responsavel:equipeValidaPlano(plano.equipe),
+    status:'Planejada',
+    dataPrevista:proximaISO,
+    hhPrevista:Number(plano.hhPrevista||0),
+    hhRealizada:0,
+    descricao,
+    falha:`Manutenção preventiva programada (FT de ${plano.ft} dias). Última manutenção: ${dataBRPlano(plano.ultimaData)}.`,
+    materiais:'',observacaoAtividade:'',tecnicoNome:'',tecnicoChapa:'',
+    dataHoraInicio:'',dataHoraFim:'',execucao:'',
+    planoId:plano.id,planoCodigo:plano.codigo,planoDataPrevista:proximaISO,
+    criadaEm:agora,atualizadaEm:agora
+  },proximaISO};
+}
+function gerarOrdemDoPlano(id){
+  const plano=lerPlanos().find(p=>p.id===id);
+  if(!plano) return;
+  const ordens=lerOrdens();
+  const r=montarOrdemDoPlano(plano,ordens);
+  if(r.erro){alert(r.erro);return;}
+  if(r.duplicada){alert(`Já existe a ordem ${r.duplicada.numero} aberta para o plano ${plano.codigo} com data prevista ${dataBRPlano(r.proximaISO)}. Não dupliquei.`);return;}
+  ordens.unshift(r.ordem);
+  if(salvarOrdens(ordens)){
+    renderizarPlanos();
+    alert(`Ordem ${r.ordem.numero} gerada do plano ${plano.codigo}, prevista para ${dataBRPlano(r.proximaISO)}. Ela já está em Ordens de Manutenção.`);
+  }
+}
+function gerarOrdensPlanosVencidos(){
+  const candidatos=lerPlanos().map(p=>({p,st:planoStatus(p)}))
+    .filter(x=>x.st.classe==='vencido'||x.st.classe==='vence7');
+  if(!candidatos.length){alert('Nenhum plano vencido ou vencendo em até 7 dias.');return;}
+  if(!confirm(`Gerar ordens preventivas para ${candidatos.length} plano(s) vencido(s)/vencendo em até 7 dias?\n\nPlano que já tem ordem aberta para a mesma data não duplica.`)) return;
+  const ordens=lerOrdens();
+  let geradas=0,duplicadas=0;
+  candidatos.forEach(({p})=>{
+    const r=montarOrdemDoPlano(p,ordens);
+    if(r.ordem){ordens.unshift(r.ordem);geradas++;}
+    else if(r.duplicada){duplicadas++;}
+  });
+  if(geradas&&!salvarOrdens(ordens)) return;
+  renderizarPlanos();
+  alert(`Geração concluída: ${geradas} ordem(ns) criada(s)${duplicadas?`, ${duplicadas} já tinha(m) ordem aberta e não duplicou`:''}. Confira em Ordens de Manutenção.`);
+}
+// Ao concluir ordem gerada de plano, a última manutenção do plano anda
+// para a data de conclusão (data/hora de término) e a próxima recalcula.
+function atualizarPlanoAposConclusao(ordem){
+  if(!ordem||!ordem.planoId) return;
+  if(!['Concluída','Encerrada'].includes(ordem.status)) return;
+  const conclusao=String(ordem.dataHoraFim||'').slice(0,10);
+  if(!mapa52ParseData(conclusao)) return;
+  const lista=lerPlanos();
+  const i=lista.findIndex(p=>p.id===ordem.planoId);
+  if(i<0||lista[i].ultimaData===conclusao) return;
+  lista[i]={...lista[i],ultimaData:conclusao,atualizadaEm:new Date().toISOString()};
+  salvarPlanos(lista);
+}
+function abrirImportarPlanos(){
+  const area=document.getElementById('pl-form-area');
+  const campo=(id,rotulo,ph)=>`<div><label>${rotulo}</label><textarea id="pl-importar-${id}" class="form-control" placeholder="${ph}"></textarea></div>`;
+  area.innerHTML=`<section class="om-form pl-importar" id="pl-importar"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><h3><i class="fas fa-file-import"></i> Importar planos</h3><button class="btn btn-sm btn-outline-light" onclick="fecharFormPlano()">Fechar</button></div>
+  <p class="text-muted">Cole coluna por coluna, no mesmo padrão do Mapa 52 Semanas: <strong>Manutenção/Plano, Equipamento, Descrição, FT, Equipe e Data da última manutenção</strong> — uma linha por plano, todas as colunas com o mesmo nº de linhas. Plano que já existe (mesmo código + equipamento) é atualizado; linha sem código/equipamento/FT é ignorada.</p>
+  <div class="pl-importar-grid">
+  ${campo('codigo','Manutenção / Plano','PM-001&#10;PM-002')}
+  ${campo('equipamento','Equipamento','PR-01&#10;CM-02')}
+  ${campo('descricao','Descrição','Inspeção geral&#10;Troca de filtro')}
+  ${campo('ft','FT (dias)','90&#10;30')}
+  ${campo('equipe','Equipe','Mecânica&#10;Elétrica')}
+  ${campo('data','Data da última manutenção','10/10/2026&#10;20/11/2026')}
+  </div>
+  <div class="om-actions mt-2"><button class="btn btn-primary" onclick="importarPlanos()"><i class="fas fa-file-import"></i> Importar agora</button><button class="btn btn-outline-light" onclick="fecharFormPlano()">Cancelar</button></div></section>`;
+  area.scrollIntoView({behavior:'smooth',block:'start'});
+  document.getElementById('pl-importar-codigo')?.focus();
+}
+function linhasColunaPlano(id){
+  const el=document.getElementById('pl-importar-'+id);
+  if(!el||!el.value.trim()) return [];
+  const linhas=el.value.replace(/\r/g,'').split('\n').map(v=>v.trim());
+  while(linhas.length&&linhas[linhas.length-1]==='') linhas.pop();
+  return linhas;
+}
+function importarPlanos(){
+  const cols={codigo:linhasColunaPlano('codigo'),equipamento:linhasColunaPlano('equipamento'),
+    descricao:linhasColunaPlano('descricao'),ft:linhasColunaPlano('ft'),
+    equipe:linhasColunaPlano('equipe'),data:linhasColunaPlano('data')};
+  const max=Math.max(...Object.values(cols).map(c=>c.length),0);
+  if(!max){alert('Cole as colunas dos planos primeiro.');return;}
+  const lista=lerPlanos();
+  const porChave=new Map(lista.map(p=>[normalizarTextoEq(p.codigo)+'|'+normalizarTextoEq(p.equipamento),p]));
+  let novos=0,atualizados=0,ignorados=0;
+  const agora=new Date().toISOString();
+  for(let i=0;i<max;i++){
+    const codigo=cols.codigo[i]||'',equipamento=cols.equipamento[i]||'';
+    const ft=parseInt(String(cols.ft[i]||'').replace(',','.'),10);
+    if(i===0&&['manutencao','manutenção','plano','codigo','código'].includes(normalizarTextoEq(codigo))) continue; // cabeçalho
+    if(!codigo||!equipamento||!Number.isFinite(ft)||ft<=0){ignorados++;continue;}
+    const ultima=mapa52ParseData(cols.data[i]||'');
+    const dados={codigo,equipamento,descricao:cols.descricao[i]||'',ft,
+      equipe:equipeValidaPlano(cols.equipe[i]||'Mecânica'),
+      ultimaData:ultima?dataLocalISO(ultima):''};
+    const existente=porChave.get(normalizarTextoEq(codigo)+'|'+normalizarTextoEq(equipamento));
+    if(existente){
+      Object.assign(existente,dados,{atualizadaEm:agora});
+      atualizados++;
+    }else{
+      const novo={id:`pl_${Date.now()}_${Math.random().toString(36).slice(2,8)}_${novos}`,
+        ...dados,tarefas:'',hhPrevista:0,criadaEm:agora,atualizadaEm:agora};
+      lista.unshift(novo);
+      porChave.set(normalizarTextoEq(codigo)+'|'+normalizarTextoEq(equipamento),novo);
+      novos++;
+    }
+  }
+  if(salvarPlanos(lista)){
+    fecharFormPlano();
+    renderizarPlanos();
+    alert(`Importação concluída: ${novos} plano(s) novo(s), ${atualizados} atualizado(s)${ignorados?`, ${ignorados} linha(s) ignorada(s) sem código/equipamento/FT`:''}.`);
+  }
+}
+function exportarPlanosCSV(){
+  const lista=lerPlanos().slice().sort((a,b)=>String(a.codigo||'').localeCompare(String(b.codigo||''),'pt-BR',{numeric:true}));
+  if(!lista.length){alert('Não existem planos para exportar.');return;}
+  const linhas=lista.map(p=>{
+    const st=planoStatus(p);
+    return [p.codigo,p.equipamento,p.descricao,p.ft,equipeValidaPlano(p.equipe),p.hhPrevista||0,
+      p.ultimaData||'',st.proxima?dataLocalISO(st.proxima):'',st.rotulo,
+      String(p.tarefas||'').split(/\r?\n/).map(t=>t.trim()).filter(Boolean).join(' | ')];
+  });
+  const cab=['codigo','equipamento','descricao','ft_dias','equipe','hh_prevista','ultima_manutencao','proxima_manutencao','status','tarefas'];
+  const csv='\uFEFF'+[cab.join(';'),...linhas.map(l=>l.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';'))].join('\r\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download='Planos_Manutencao_PCM.csv';a.click();
+  URL.revokeObjectURL(url);
+}
+// Envia os planos cadastrados para as colunas do Mapa 52 Semanas.
+// Só preenche as colunas (com confirmação se já houver algo); o Mapa
+// continua gerando do jeito aprovado, sem mudar a lógica dele.
+function enviarPlanosAoMapa(){
+  const lista=lerPlanos().slice().sort((a,b)=>String(a.codigo||'').localeCompare(String(b.codigo||''),'pt-BR',{numeric:true}));
+  if(!lista.length){alert('Não existem planos cadastrados para enviar ao Mapa.');return;}
+  const temAlgo=MAPA52_CAMPOS.some(c=>document.getElementById('mapa52-'+c)?.value.trim());
+  if(temAlgo&&!confirm(`Substituir as colunas atuais do Mapa 52 Semanas pelos ${lista.length} plano(s) cadastrados?`)) return;
+  const valores={
+    manutencao:lista.map(p=>p.codigo||''),
+    equipamento:lista.map(p=>p.equipamento||''),
+    descricao:lista.map(p=>p.descricao||''),
+    ft:lista.map(p=>p.ft||''),
+    equipe:lista.map(p=>equipeValidaPlano(p.equipe)),
+    data:lista.map(p=>p.ultimaData?dataBRPlano(p.ultimaData):'')
+  };
+  MAPA52_CAMPOS.forEach(c=>{const el=document.getElementById('mapa52-'+c);if(el)el.value=valores[c].join('\n');});
+  mapa52AtualizarContagens();
+  mapa52Salvar();
+  alternarPagina('mapa52');
+  alert(`${lista.length} plano(s) enviados ao Mapa 52 Semanas. Clique em Gerar mapa para conferir.`);
+}
+
 // ==================== ORDENS DE MANUTENÇÃO ====================
 function chaveOrdens(){ return `pcm_ordens_${usuarioAtual}`; }
 function lerOrdens(){ return lerListaLocalStorage(chaveOrdens()); }
@@ -1215,7 +1527,8 @@ function salvarOrdemManutencao(event,id){
  event.preventDefault(); const form=event.target; const fd=new FormData(form); const dados=Object.fromEntries(fd.entries());
  const hhPrevista=Number(dados.hhPrevista||0), hhRealizada=Number(dados.hhRealizada||0);
  if(hhPrevista<0||hhRealizada<0||!Number.isFinite(hhPrevista)||!Number.isFinite(hhRealizada)){alert('As horas não podem ser negativas.');return;}
- if(dados.dataPrevista&&dados.dataPrevista<dados.dataAbertura){alert('A data prevista não pode ser anterior à abertura da ordem.');return;}
+ const ordemExistente=id?lerOrdens().find(o=>o.id===id):null;
+ if(dados.dataPrevista&&dados.dataPrevista<dados.dataAbertura&&!ordemExistente?.planoId){alert('A data prevista não pode ser anterior à abertura da ordem.');return;}
  if(dados.dataHoraInicio&&dados.dataHoraFim&&new Date(dados.dataHoraFim)<new Date(dados.dataHoraInicio)){alert('A data e hora de término não podem ser anteriores ao início. Confira os apontamentos do técnico.');return;}
  if(['Concluída','Encerrada'].includes(dados.status)){
    const pendencias=[];
@@ -1229,7 +1542,7 @@ function salvarOrdemManutencao(event,id){
  const lista=lerOrdens(); const agora=new Date().toISOString();
  if(id){const i=lista.findIndex(o=>o.id===id);if(i<0){alert('Ordem não encontrada.');return;}lista[i]={...lista[i],...dados,hhPrevista,hhRealizada,atualizadaEm:agora};}
  else{lista.unshift({id:`om_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,numero:proximoNumeroOM(),...dados,hhPrevista,hhRealizada,criadaEm:agora,atualizadaEm:agora});}
- if(salvarOrdens(lista)){fecharFormOM();renderizarOrdens();alert(id?'Ordem atualizada com sucesso.':'Ordem criada com sucesso.');}
+ if(salvarOrdens(lista)){const salva=id?lista.find(o=>o.id===id):lista[0];atualizarPlanoAposConclusao(salva);fecharFormOM();renderizarOrdens();alert(id?'Ordem atualizada com sucesso.':'Ordem criada com sucesso.');}
 }
 function fecharFormOM(){document.getElementById('om-form-area').innerHTML='';}
 function renderizarOrdens(){
@@ -1419,7 +1732,7 @@ function marcarDadosAlterados(origem, silencioso){
 function detectarDadosNovos(m){
   const limite=m.ultimoBackup?new Date(m.ultimoBackup).getTime():0;
   let maisNovo=0;
-  [...lerEquipamentos(),...lerOrdens()].forEach(x=>{
+  [...lerEquipamentos(),...lerPlanos(),...lerOrdens()].forEach(x=>{
     [x&&x.atualizadaEm,x&&x.criadaEm].forEach(v=>{
       const t=v?new Date(v).getTime():0;
       if(Number.isFinite(t)&&t>maisNovo)maisNovo=t;
@@ -1435,6 +1748,7 @@ function fazerBackupCompleto(){
   if(!usuarioAtual){alert('Entre no sistema para fazer backup.');return;}
   const dados={app:'pcm-4.0-dashboard',versao:1,usuario:usuarioAtual,geradoEm:new Date().toISOString(),
     equipamentos:lerEquipamentos(),
+    planos:lerPlanos(),
     ordens:lerOrdens(),
     anotacoes:lerListaLocalStorage(`pcm_anotacoes_${usuarioAtual}`),
     historico:lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`),
@@ -1444,7 +1758,7 @@ function fazerBackupCompleto(){
   a.href=url;a.download=`backup-pcm-${dataLocalISO()}.json`;a.click();URL.revokeObjectURL(url);
   const m=lerBackupMeta();m.ultimoBackup=new Date().toISOString();delete m.adiarAte;delete m.dadosAlteradosEm;delete m.dadosAlteradosOrigem;salvarBackupMeta(m);
   atualizarBackupUI();
-  alert(`Backup gerado com ${dados.equipamentos.length} equipamentos, ${dados.ordens.length} ordens, ${dados.anotacoes.length} anotações, ${dados.historico.length} registros de histórico${dados.mapa52?' e as colunas do Mapa 52 Semanas':''}.`);
+  alert(`Backup gerado com ${dados.equipamentos.length} equipamentos, ${dados.planos.length} planos, ${dados.ordens.length} ordens, ${dados.anotacoes.length} anotações, ${dados.historico.length} registros de histórico${dados.mapa52?' e as colunas do Mapa 52 Semanas':''}.`);
 }
 function restaurarBackupCompleto(event){
   const file=event.target.files&&event.target.files[0];event.target.value='';
@@ -1469,8 +1783,18 @@ function restaurarBackupCompleto(event){
     }
     const anot=modo==='substituir'?(dados.anotacoes||[]):mesclar(lerListaLocalStorage(`pcm_anotacoes_${usuarioAtual}`),dados.anotacoes||[]);
     const hist=modo==='substituir'?(dados.historico||[]):mesclar(lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`),dados.historico||[]);
+    const planosBackup=Array.isArray(dados.planos)?dados.planos:[];
+    let planos;
+    if(modo==='substituir'){ planos=planosBackup; }
+    else{
+      planos=lerPlanos();
+      const chavesPl=new Set(planos.map(pl=>normalizarTextoEq(pl.codigo)+'|'+normalizarTextoEq(pl.equipamento)));
+      const idsPl=new Set(planos.map(pl=>pl.id));
+      planosBackup.forEach(pl=>{ const k=pl?normalizarTextoEq(pl.codigo)+'|'+normalizarTextoEq(pl.equipamento):''; if(pl&&pl.codigo&&!idsPl.has(pl.id)&&!chavesPl.has(k)){ planos.push(pl); chavesPl.add(k); idsPl.add(pl.id); } });
+    }
     backupSujoSuprimido=true;
     salvarEquipamentos(equip);
+    salvarPlanos(planos);
     salvarOrdens(ordens);
     backupSujoSuprimido=false;
     salvarLocalStorage(`pcm_anotacoes_${usuarioAtual}`,anot);
@@ -1482,10 +1806,11 @@ function restaurarBackupCompleto(event){
       if(typeof mapa52AtualizarContagens==='function')mapa52AtualizarContagens();
     }
     if(typeof renderizarEquipamentos==='function')renderizarEquipamentos();
+    if(typeof renderizarPlanos==='function')renderizarPlanos();
     if(typeof renderizarOrdens==='function')renderizarOrdens();
     if(typeof carregarAnotacoes==='function')carregarAnotacoes();
     if(typeof atualizarDashboard==='function')atualizarDashboard();
-    alert(`Backup restaurado (${modo}): agora são ${equip.length} equipamentos, ${ordens.length} ordens, ${anot.length} anotações e ${hist.length} registros${dados.mapa52?', com as colunas do Mapa 52 Semanas':''}.`);
+    alert(`Backup restaurado (${modo}): agora são ${equip.length} equipamentos, ${planos.length} planos, ${ordens.length} ordens, ${anot.length} anotações e ${hist.length} registros${dados.mapa52?', com as colunas do Mapa 52 Semanas':''}.`);
   };
   reader.readAsText(file);
 }
@@ -1506,11 +1831,11 @@ function atualizarBackupUI(){
   const dias=m.ultimoBackup?Math.floor((agora-new Date(m.ultimoBackup).getTime())/86400000):null;
   let texto=null;
   if(dadosNovos){
-    const nEq=lerEquipamentos().length, nOm=lerOrdens().length;
-    const base=`Hoje são ${nEq} equipamento${nEq===1?'':'s'} e ${nOm} orde${nOm===1?'m':'ns'} salvos só neste navegador/aparelho.`;
+    const nEq=lerEquipamentos().length, nPl=lerPlanos().length, nOm=lerOrdens().length;
+    const base=`Hoje são ${nEq} equipamento${nEq===1?'':'s'}, ${nPl} plano${nPl===1?'':'s'} e ${nOm} orde${nOm===1?'m':'ns'} salvos só neste navegador/aparelho.`;
     texto=m.ultimoBackup?`Há dados novos desde o último backup. ${base}`:`Você ainda não fez backup. ${base}`;
   }else if(intervalo&&(dias===null||dias>=intervalo)){
-    texto=dias===null?'Você ainda não fez backup. Seus equipamentos e ordens estão só neste navegador.':`Faz ${dias} dia${dias===1?'':'s'} do seu último backup. Seus equipamentos e ordens estão só neste navegador.`;
+    texto=dias===null?'Você ainda não fez backup. Seus equipamentos, planos e ordens estão só neste navegador.':`Faz ${dias} dia${dias===1?'':'s'} do seu último backup. Seus equipamentos, planos e ordens estão só neste navegador.`;
   }
   if(!texto){banner.style.display='none';return;}
   banner.innerHTML=`<span>💾 ${texto}</span><span class="backup-acoes"><button class="btn btn-success btn-sm" onclick="fazerBackupCompleto()">Fazer backup agora</button><button class="btn btn-outline-secondary btn-sm" onclick="adiarBackup()">Lembrar amanhã</button></span>`;
