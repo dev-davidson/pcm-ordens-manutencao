@@ -720,6 +720,7 @@ if(window.__colarIndicadores){historico=historico.filter(h=>!(h.equipamento===da
 historico.unshift(dados);
 // Mantém o histórico completo; faça exportações periódicas como cópia de segurança.
 salvarLocalStorage(`historicoMetricas_${usuarioAtual}`, historico);
+marcarDadosAlterados('indicadores');
 exibirHistorico();
 atualizarDashboard();
 }
@@ -981,7 +982,7 @@ document.body.appendChild(modal);
 // ==================== EQUIPAMENTOS (CADASTRO DE ATIVOS) ====================
 function chaveEquipamentos(){ return `pcm_equipamentos_${usuarioAtual}`; }
 function lerEquipamentos(){ return lerListaLocalStorage(chaveEquipamentos()); }
-function salvarEquipamentos(lista){ return salvarLocalStorage(chaveEquipamentos(), lista); }
+function salvarEquipamentos(lista){ const ok=salvarLocalStorage(chaveEquipamentos(), lista); if(ok)marcarDadosAlterados('equipamentos'); return ok; }
 function normalizarTextoEq(v){ return String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase(); }
 function ordensDoEquipamento(eq){
   const tag = normalizarTextoEq(eq && eq.tag);
@@ -1175,7 +1176,7 @@ function exportarEquipamentosCSV(){
 // ==================== ORDENS DE MANUTENÇÃO ====================
 function chaveOrdens(){ return `pcm_ordens_${usuarioAtual}`; }
 function lerOrdens(){ return lerListaLocalStorage(chaveOrdens()); }
-function salvarOrdens(lista){ return salvarLocalStorage(chaveOrdens(), lista); }
+function salvarOrdens(lista){ const ok=salvarLocalStorage(chaveOrdens(), lista); if(ok)marcarDadosAlterados('ordens'); return ok; }
 function proximoNumeroOM(){
  const ano=new Date().getFullYear(); const lista=lerOrdens();
  const numeros=lista.map(o=>Number(String(o.numero||'').split('-').pop())).filter(Number.isFinite);
@@ -1404,6 +1405,32 @@ reader.readAsText(file);
 function chaveBackupMeta(){return `pcm_backup_meta_${usuarioAtual}`;}
 function lerBackupMeta(){try{return JSON.parse(localStorage.getItem(chaveBackupMeta())||'{}')||{};}catch(e){return {};}}
 function salvarBackupMeta(m){localStorage.setItem(chaveBackupMeta(),JSON.stringify(m));}
+let backupSujoSuprimido=false;
+function marcarDadosAlterados(origem, silencioso){
+  if(!usuarioAtual||backupSujoSuprimido)return;
+  const m=lerBackupMeta();
+  m.dadosAlteradosEm=new Date().toISOString();
+  if(origem)m.dadosAlteradosOrigem=origem;
+  salvarBackupMeta(m);
+  if(!silencioso)atualizarBackupUI();
+}
+// Detecta cadastro feito antes desta versão existir: equipamento/ordem
+// criado ou atualizado depois do último backup também conta como dado novo.
+function detectarDadosNovos(m){
+  const limite=m.ultimoBackup?new Date(m.ultimoBackup).getTime():0;
+  let maisNovo=0;
+  [...lerEquipamentos(),...lerOrdens()].forEach(x=>{
+    [x&&x.atualizadaEm,x&&x.criadaEm].forEach(v=>{
+      const t=v?new Date(v).getTime():0;
+      if(Number.isFinite(t)&&t>maisNovo)maisNovo=t;
+    });
+  });
+  if(maisNovo>limite&&(!m.dadosAlteradosEm||new Date(m.dadosAlteradosEm).getTime()<maisNovo)){
+    m.dadosAlteradosEm=new Date(maisNovo).toISOString();
+    salvarBackupMeta(m);
+  }
+  return !!m.dadosAlteradosEm&&(!m.ultimoBackup||new Date(m.dadosAlteradosEm).getTime()>=limite);
+}
 function fazerBackupCompleto(){
   if(!usuarioAtual){alert('Entre no sistema para fazer backup.');return;}
   const dados={app:'pcm-4.0-dashboard',versao:1,usuario:usuarioAtual,geradoEm:new Date().toISOString(),
@@ -1415,7 +1442,7 @@ function fazerBackupCompleto(){
   const blob=new Blob([JSON.stringify(dados,null,2)],{type:'application/json;charset=utf-8;'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');
   a.href=url;a.download=`backup-pcm-${dataLocalISO()}.json`;a.click();URL.revokeObjectURL(url);
-  const m=lerBackupMeta();m.ultimoBackup=new Date().toISOString();delete m.adiarAte;salvarBackupMeta(m);
+  const m=lerBackupMeta();m.ultimoBackup=new Date().toISOString();delete m.adiarAte;delete m.dadosAlteradosEm;delete m.dadosAlteradosOrigem;salvarBackupMeta(m);
   atualizarBackupUI();
   alert(`Backup gerado com ${dados.equipamentos.length} equipamentos, ${dados.ordens.length} ordens, ${dados.anotacoes.length} anotações, ${dados.historico.length} registros de histórico${dados.mapa52?' e as colunas do Mapa 52 Semanas':''}.`);
 }
@@ -1442,8 +1469,10 @@ function restaurarBackupCompleto(event){
     }
     const anot=modo==='substituir'?(dados.anotacoes||[]):mesclar(lerListaLocalStorage(`pcm_anotacoes_${usuarioAtual}`),dados.anotacoes||[]);
     const hist=modo==='substituir'?(dados.historico||[]):mesclar(lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`),dados.historico||[]);
+    backupSujoSuprimido=true;
     salvarEquipamentos(equip);
     salvarOrdens(ordens);
+    backupSujoSuprimido=false;
     salvarLocalStorage(`pcm_anotacoes_${usuarioAtual}`,anot);
     salvarLocalStorage(`historicoMetricas_${usuarioAtual}`,hist);
     if(dados.mapa52){
@@ -1471,12 +1500,19 @@ function atualizarBackupUI(){
   if(sel)sel.value=String(intervalo);
   if(ultimoEl)ultimoEl.textContent=m.ultimoBackup?new Date(m.ultimoBackup).toLocaleString('pt-BR'):'nunca';
   if(!banner)return;
-  if(!intervalo){banner.style.display='none';return;}
   const agora=Date.now();
   if(m.adiarAte&&new Date(m.adiarAte).getTime()>agora){banner.style.display='none';return;}
+  const dadosNovos=detectarDadosNovos(m);
   const dias=m.ultimoBackup?Math.floor((agora-new Date(m.ultimoBackup).getTime())/86400000):null;
-  if(dias!==null&&dias<intervalo){banner.style.display='none';return;}
-  const texto=dias===null?'Você ainda não fez backup. Suas ordens estão só neste navegador.':`Faz ${dias} dia${dias===1?'':'s'} do seu último backup. Suas ordens estão só neste navegador.`;
+  let texto=null;
+  if(dadosNovos){
+    const nEq=lerEquipamentos().length, nOm=lerOrdens().length;
+    const base=`Hoje são ${nEq} equipamento${nEq===1?'':'s'} e ${nOm} orde${nOm===1?'m':'ns'} salvos só neste navegador/aparelho.`;
+    texto=m.ultimoBackup?`Há dados novos desde o último backup. ${base}`:`Você ainda não fez backup. ${base}`;
+  }else if(intervalo&&(dias===null||dias>=intervalo)){
+    texto=dias===null?'Você ainda não fez backup. Seus equipamentos e ordens estão só neste navegador.':`Faz ${dias} dia${dias===1?'':'s'} do seu último backup. Seus equipamentos e ordens estão só neste navegador.`;
+  }
+  if(!texto){banner.style.display='none';return;}
   banner.innerHTML=`<span>💾 ${texto}</span><span class="backup-acoes"><button class="btn btn-success btn-sm" onclick="fazerBackupCompleto()">Fazer backup agora</button><button class="btn btn-outline-secondary btn-sm" onclick="adiarBackup()">Lembrar amanhã</button></span>`;
   banner.style.display='flex';
 }
@@ -1648,6 +1684,7 @@ function mapa52Salvar(){
   const dados={};MAPA52_CAMPOS.forEach(c=>dados[c]=document.getElementById('mapa52-'+c).value);
   dados.ano=document.getElementById('mapa52-ano').value;
   try{localStorage.setItem('pcmProMapa52',JSON.stringify(dados));}catch(e){}
+  marcarDadosAlterados('mapa52', true);
 }
 function limparMapa52(){
   MAPA52_CAMPOS.forEach(c=>document.getElementById('mapa52-'+c).value='');

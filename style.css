@@ -1509,7 +1509,9 @@ label,
 }
 
 /* Banner de lembrete de backup */
-.backup-banner{margin:16px 24px 0;padding:14px 18px;border-radius:14px;background:#fff7ed;border:1px solid #fdba74;color:#7c2d12;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.backup-banner{margin:16px 24px 0;padding:14px 18px;border-radius:14px;background:#000;border:1px solid #b45309;color:#fde68a;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.backup-banner .btn-outline-secondary{color:#e5e7eb;border-color:#4b5563;background:#111827}
+.backup-banner .btn-outline-secondary:hover{color:#fff;background:#1f2937;border-color:#6b7280}
 .backup-banner .backup-acoes{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:640px){.backup-banner{margin:12px 12px 0}}
 
