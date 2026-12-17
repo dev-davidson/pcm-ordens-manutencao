@@ -2356,3 +2356,17 @@ function preencherIndicadoresColados(){
   window.__colarIndicadores=true;calcularMetricas();window.__colarIndicadores=false;
   status.textContent=`✓ ${preenchidos} campos preenchidos, calculados e salvos no histórico/Dashboard${faltando.length?'. Não reconheci: '+faltando.join(', '):''}.`;
 }
+
+// ==================== DOCUMENTAÇÃO (BUSCA) ====================
+function filtrarDocumentacao(termo){
+  const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const busca=norm(termo).trim();
+  let visiveis=0;
+  document.querySelectorAll('#page-documentacao .doc-tela').forEach(sec=>{
+    const mostrar=!busca||norm(sec.textContent).includes(busca);
+    sec.style.display=mostrar?'':'none';
+    if(mostrar)visiveis++;
+  });
+  const vazio=document.getElementById('doc-sem-resultado');
+  if(vazio)vazio.style.display=visiveis?'none':'block';
+}

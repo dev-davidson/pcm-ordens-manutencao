@@ -18,7 +18,7 @@
 <script src="https://unpkg.com/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link rel="stylesheet" href="style.css?v=20261217f">
+<link rel="stylesheet" href="style.css?v=20261217g">
 </head>
 <body>
 
@@ -2503,109 +2503,107 @@ print(&#x27;CONTEM: Dashboard gerencial com KPIs de manutenção, gráficos anal
 
 <!-- Página Documentação -->
 <div id="page-documentacao" class="page">
-    <div class="documentacao-card">
-<h3><i class="fas fa-book-open"></i> Documentação PCM 4.0</h3>
-<p>O <strong>PCM (Planejamento e Controle de Manutenção)</strong> é a gestão estratégica das atividades de manutenção industrial. O <strong>PCM 4.0</strong> integra tecnologias digitais (IoT, Big Data, Cloud Computing) para otimizar a confiabilidade e disponibilidade dos ativos.</p>
-<h4><i class="fas fa-chart-line"></i> Indicadores de Confiabilidade</h4>
-
-<div class="metrica-item">
-<strong>MTBF (Mean Time Between Failures)</strong>
-<p><strong>Tempo Médio Entre Falhas</strong> – Indica a confiabilidade do equipamento. Quanto maior, melhor.</p>
-<div class="formula">Fórmula: MTBF = Tempo Total de Operação / Número de Paradas</div>
-<small>Unidade: minutos (abaixo de 60) ou horas:minutos (60 ou mais)</small>
-</div>
-
-<div class="metrica-item">
-<strong>MTTR (Mean Time To Repair)</strong>
-<p><strong>Tempo Médio de Reparo</strong> – Mede a eficiência da equipe de manutenção. Quanto menor, melhor.</p>
-<div class="formula">Fórmula: MTTR = Tempo Total de Reparo / Número de Paradas</div>
-<small>Unidade: minutos (abaixo de 60) ou horas:minutos (60 ou mais)</small>
-</div>
-
-<div class="metrica-item">
-<strong>Confiabilidade (%)</strong>
-<p>Probabilidade do equipamento operar sem falhas durante um determinado período (t).</p>
-<div class="formula">Fórmula: R(t) = e^(-t/MTBF) × 100</div>
-<small>Unidade: porcentagem (%)</small>
-</div>
-
-<div class="metrica-item">
-<strong>Disponibilidade (%)</strong>
-<p>Tempo que o equipamento está apto para produção. Meta recomendada: > 85%.</p>
-<div class="formula">Fórmula: D = MTBF / (MTBF + MTTR) × 100</div>
-<small>Unidade: porcentagem (%)</small>
-</div>
-
-<h4><i class="fas fa-coins"></i> Indicadores de Custo e Eficiência</h4>
-
-<div class="metrica-item">
-<strong>CPMV (Custo de Manutenção sobre Valor do Ativo)</strong>
-<p>Indica o quanto se gasta de manutenção em relação ao valor do equipamento.</p>
-<div class="formula">Fórmula: CPMV = (Custo Manutenção / Valor Ativo) × 100</div>
-<small>Unidade: porcentagem (%)</small>
-</div>
-
-<div class="metrica-item">
-<strong>FMP (Fator de Manutenção Preventiva)</strong>
-<p>Percentual de manutenções preventivas realizadas em relação ao programado.</p>
-<div class="formula">Fórmula: FMP = (Preventivas Realizadas / Preventivas Programadas) × 100</div>
-<small>Unidade: porcentagem (%)</small>
-</div>
-
-<div class="metrica-item">
-<strong>Cumprimento da Programação (%)</strong>
-<p>Mede a execução das horas de serviço planejadas.</p>
-<div class="formula">Fórmula: Cumprimento = (HH Executadas / HH Planejadas) × 100</div>
-<small>Unidade: porcentagem (%)</small>
-</div>
-
-<h4><i class="fas fa-hourglass-half"></i> Indicadores de Backlog</h4>
-
-<div class="metrica-item">
-<strong>Backlog (semanas)</strong>
-<p>Indica quantas semanas de trabalho estão pendentes. Ideal: entre 2 e 4 semanas.</p>
-<div class="formula">Fórmula: Backlog = Carga Horária Total / Capacidade Semanal</div>
-<small>Unidade: semanas</small>
-</div>
-
-<div class="metrica-item">
-<strong>Taxa de Atraso (%)</strong>
-<p>Percentual de Ordens de Serviço em atraso.</p>
-<div class="formula">Fórmula: Taxa Atraso = (OS Atrasadas / Total de OS) × 100</div>
-<small>Unidade: porcentagem (%)</small>
-</div>
-
-<h4><i class="fas fa-chart-simple"></i> Como interpretar os gráficos</h4>
-
-<div class="metrica-item">
-<strong>📊 Treemap (Mapa de Árvore)</strong>
-<p>Mostra a hierarquia dos indicadores. O tamanho do bloco é proporcional ao valor da métrica. Cores diferentes representam categorias (Confiabilidade, Eficiência, Custos, Backlog).</p>
-</div>
-
-<div class="metrica-item">
-<strong>🎯 Gauge (Medidor)</strong>
-<p>Exibe a Disponibilidade atual comparada com a meta de 85%. O ponteiro verde indica meta atingida; laranja indica abaixo da meta.</p>
-</div>
-
-<div class="metrica-item">
-<strong>📉 Waterfall (Gráfico de Cascata)</strong>
-<p>Mostra a evolução da Disponibilidade ao longo dos últimos cálculos. Barras verdes = melhoria; barras vermelhas = queda.</p>
-</div>
-
-<h4><i class="fas fa-lightbulb"></i> Dicas de uso</h4>
-<ul style="color: #94a3b8; padding-left: 20px; margin-bottom: 16px;">
-<li>Registre os dados de cada equipamento separadamente</li>
-<li>Use o bloco de anotações para programar serviços pendentes</li>
-<li>Acompanhe a evolução da Disponibilidade no gráfico Waterfall</li>
-<li>Exporte relatórios em PDF para apresentar à gestão</li>
-<li>Meta de Disponibilidade recomendada: acima de 85%</li>
-</ul>
-
-
-<p style="font-size: 0.8rem; color: #64748b; margin-top: 16px; padding-top: 16px; border-top: 1px solid #334155;">
-<i class="fas fa-info-circle"></i> PCM 4.0 Dashboard - Ferramenta de apoio à decisão para manutenção industrial.
-Desenvolvido por Davidson.
-</p>
+    <div class="documentacao-card doc-card">
+<h3><i class="fas fa-book-open"></i> Documentação do PCM Pro</h3>
+<p>Como o sistema funciona, tela por tela, para não perder nem esquecer. Atualizada em 17/12/2026.</p>
+<h4>Visão geral</h4>
+<ul class="doc-geral"><li>Fluxo do dia a dia: cadastre os Equipamentos, cadastre os Planos, gere as ordens vencidas, distribua na Programação Semanal, execute e conclua as Ordens, feche os Indicadores e confira o Dashboard. O Mapa de 52 Semanas mostra o ano das preventivas.</li><li>Regra de tempos em todo o sistema: abaixo de 60, minutos (ex.: 49 min); de 60 em diante, horas:minutos (ex.: 17:34 h:min).</li><li>Os dados ficam salvos neste navegador/aparelho, ligados ao nome do login. O backup completo, em Configurações, é a cópia que leva tudo para outro aparelho.</li><li>Mecânica é azul e Elétrica é laranja em Planos, Programação Semanal e Mapa de 52 Semanas.</li></ul>
+<label class="doc-busca-label" for="doc-busca">Buscar na documentação</label>
+<input type="search" id="doc-busca" class="form-control doc-busca" placeholder="Ex.: backup, FT, HH, gerar ordem..." oninput="filtrarDocumentacao(this.value)">
+<div id="doc-sem-resultado" class="doc-sem-resultado" style="display:none">Nenhuma tela encontrada para essa busca.</div>
+<nav class="doc-indice" aria-label="Índice da documentação"><a class="doc-chip" href="#doc-login">Login e sessão</a><a class="doc-chip" href="#doc-dashboard">Dashboard</a><a class="doc-chip" href="#doc-equipamentos">Equipamentos</a><a class="doc-chip" href="#doc-planos">Planos de Manutenção</a><a class="doc-chip" href="#doc-ordens">Ordens de Manutenção</a><a class="doc-chip" href="#doc-programacao">Programação Semanal</a><a class="doc-chip" href="#doc-mapa52">Mapa de 52 Semanas</a><a class="doc-chip" href="#doc-indicadores">Indicadores</a><a class="doc-chip" href="#doc-anotacoes">Anotações</a><a class="doc-chip" href="#doc-historico">Histórico</a><a class="doc-chip" href="#doc-config">Configurações</a><a class="doc-chip" href="#doc-documentacao">Documentação</a><a class="doc-chip" href="#doc-agenda">Agenda PCM</a><a class="doc-chip" href="#doc-codigos">Códigos Python</a><a class="doc-chip" href="#doc-dashboard-executivo">Dashboard Executivo</a></nav>
+<article class="doc-tela" id="doc-login">
+<h4>Login e sessão</h4>
+<p class="doc-serve"><strong>Para que serve:</strong> Entrar no PCM Pro e abrir os dados do nome informado.</p>
+<h5>Como usar</h5><ol><li>Digite seu nome.</li><li>Digite a senha mostrada na própria tela de login, por enquanto.</li><li>Clique em Entrar.</li><li>Para sair, use o botão Sair no fim do menu e confirme.</li></ol>
+<h5>Regras importantes</h5><ul><li>Os dados são separados pelo nome digitado: equipamentos, planos, ordens, programação, anotações e histórico ficam ligados a esse nome neste navegador/aparelho.</li><li>A sessão fica lembrada neste navegador; ao reabrir, o app pode entrar direto.</li><li>Sair encerra a sessão, mas não apaga os dados salvos.</li></ul>
+<h5>Cuidados</h5><ul><li>Use sempre o mesmo nome, com a mesma grafia. Outro nome abre outra base, aparentemente vazia.</li><li>A senha demo visível é provisória e não protege os dados de quem tem acesso ao aparelho.</li></ul>
+</article><article class="doc-tela" id="doc-dashboard">
+<h4>Dashboard</h4>
+<p class="doc-serve"><strong>Para que serve:</strong> Ver, numa tela só, o resultado do último cálculo de indicadores.</p>
+<h5>Como usar</h5><ol><li>Entre no app: o Dashboard é a primeira tela.</li><li>Confira os cards MTBF, MTTR, Disponibilidade e Confiabilidade.</li><li>Veja o Painel de Indicadores, o medidor de Disponibilidade (meta de 85%) e a evolução entre os últimos cálculos.</li><li>Em Últimos Cálculos, clique num registro para abri-lo em Indicadores; Ver Todos abre o Histórico.</li><li>Na busca do topo, digite um equipamento e aperte Enter para filtrar o Histórico.</li></ol>
+<h5>Regras importantes</h5><ul><li>Os cards e gráficos vêm do cálculo mais recente salvo em Indicadores; sem cálculo, aparecem vazios ou com --.</li><li>A evolução da Disponibilidade usa até os 5 cálculos mais recentes e precisa de pelo menos 2.</li><li>Tempos seguem a regra: abaixo de 60 em minutos (ex.: 49 min); de 60 em diante em horas:minutos (ex.: 17:34 h:min).</li></ul>
+<h5>Cuidados</h5><ul><li>O Dashboard não calcula sozinho a partir das ordens: ele mostra o que foi calculado e salvo em Indicadores.</li><li>Se os cards estiverem velhos, faça um novo cálculo em Indicadores.</li></ul>
+</article><article class="doc-tela" id="doc-equipamentos">
+<h4>Equipamentos</h4>
+<p class="doc-serve"><strong>Para que serve:</strong> Cadastrar os ativos da planta: é a base antes da ordem de manutenção.</p>
+<h5>Como usar</h5><ol><li>Clique em Novo equipamento.</li><li>Preencha tag/código, nome, área/local, criticidade (Alta, Média ou Baixa), fabricante/modelo, ano e observações. Só a tag é obrigatória.</li><li>Salve. Use a busca e os filtros de área e criticidade para achar um equipamento.</li><li>No ícone de histórico da linha, abra a ficha e veja as ordens daquele equipamento; nos outros ícones, edite ou exclua.</li><li>Para cadastrar muitos de uma vez, clique em Importar e cole uma linha por equipamento: tag;nome;área;criticidade. Aceita colar do Excel com tabulação e colunas extras ;fabricante/modelo;ano;observações.</li><li>Exportar CSV baixa a lista de equipamentos.</li></ol>
+<h5>Regras importantes</h5><ul><li>A tag é única: repetir uma tag já cadastrada é bloqueado.</li><li>Na importação, tag que já existe é atualizada, não duplica; linha sem tag é ignorada e o cabeçalho é reconhecido.</li><li>O histórico da ficha encontra ordens cuja tag aparece no campo Equipamento / TAG da ordem (ex.: “Prensa Hidráulica - PR-01” aparece no PR-01).</li><li>Excluir o cadastro não exclui as ordens dele.</li></ul>
+<h5>Cuidados</h5><ul><li>Escreva a tag nas ordens do mesmo jeito do cadastro, senão o histórico da ficha não encontra a ordem.</li><li>Depois de importar muitos equipamentos, faça o backup completo quando o aviso aparecer.</li></ul>
+</article><article class="doc-tela" id="doc-planos">
+<h4>Planos de Manutenção</h4>
+<p class="doc-serve"><strong>Para que serve:</strong> Guardar cada preventiva com FT e gerar a ordem quando ela vence: o Mapa mostra, o Plano gera a ordem.</p>
+<h5>Como usar</h5><ol><li>Clique em Novo plano e preencha código/nome, equipamento (tag do cadastro ou texto livre), equipe, descrição, FT em dias, HH prevista, data da última manutenção e tarefas/checklist, uma por linha.</li><li>Salve e confira a próxima data e o status: vencido, vence hoje, vence em até 7 dias, em dia ou sem data/FT. Os vencidos aparecem primeiro.</li><li>No ícone de gerar ordem da linha, crie a ordem preventiva daquele plano.</li><li>Ou clique em Gerar vencidos/próximos para gerar de uma vez os vencidos e os que vencem em até 7 dias.</li><li>Para importar, clique em Importar e cole coluna por coluna, no padrão do Mapa: Manutenção/Plano, Equipamento, Descrição, FT, Equipe e Data da última manutenção.</li><li>Enviar ao Mapa 52 preenche as colunas do Mapa com os planos cadastrados. Exportar CSV baixa os planos com próxima data e status.</li></ol>
+<h5>Regras importantes</h5><ul><li>Quem manda na periodicidade é o FT, em dias: próxima data = data da última manutenção + FT, mesmo se o nome do plano diz “quinzenal”.</li><li>Mecânica é azul e Elétrica é laranja.</li><li>Gerar ordem não duplica: se já existe ordem aberta do mesmo plano para a mesma data prevista, o app avisa e não cria outra, inclusive no lote.</li><li>A ordem gerada nasce Preventiva, Planejada, com equipamento, área, checklist, HH prevista, data prevista e equipe preenchidos; prioridade Alta se o plano está vencido ou o equipamento é de criticidade alta.</li><li>Ao concluir/encerrar a ordem gerada, a data da última manutenção do plano anda para a data de término da ordem e a próxima data recalcula sozinha.</li><li>Mesmo código + mesmo equipamento não cadastra duas vezes; na importação, esse plano é atualizado e linha sem código, equipamento ou FT é ignorada.</li></ul>
+<h5>Cuidados</h5><ul><li>Plano sem data da última manutenção ou sem FT fica “Sem data/FT” e não gera ordem.</li><li>Enviar ao Mapa substitui as colunas atuais do Mapa, com confirmação se já houver algo colado.</li></ul>
+</article><article class="doc-tela" id="doc-ordens">
+<h4>Ordens de Manutenção</h4>
+<p class="doc-serve"><strong>Para que serve:</strong> Criar, acompanhar, imprimir e concluir as ordens de manutenção (OM).</p>
+<h5>Como usar</h5><ol><li>Clique em Nova ordem. O número OM-ano-0001 é gerado sozinho.</li><li>Preencha data de abertura, equipamento/TAG, setor, tipo, prioridade, solicitante, responsável/equipe, status, data prevista, HH prevista e descrição do serviço. Falha/necessidade e materiais/recursos ajudam a preparar o serviço.</li><li>Salve. Busque por OM, equipamento ou descrição e filtre por status e tipo.</li><li>No ícone de editar, atualize a ordem; no de imprimir, abra a folha A4 da OM para imprimir/salvar em PDF; no de excluir, apague a ordem.</li><li>Na conclusão, transcreva o apontamento do técnico: atividade/observação, nome, chapa/matrícula, data e hora de início e término, HH realizada e serviço executado/pendências. Mude o status para Concluída ou Encerrada e salve.</li><li>Exportar CSV baixa as ordens.</li></ol>
+<h5>Regras importantes</h5><ul><li>Tipos: Corretiva, Preventiva, Preditiva, Inspeção, Melhoria e Lubrificação. Status: Aberta, Planejada, Programada, Em execução, Concluída, Encerrada e Cancelada.</li><li>Para Concluída/Encerrada é obrigatório: nome do técnico, chapa, início, término e HH realizada maior que zero. Término antes do início é bloqueado.</li><li>Data prevista anterior à abertura é bloqueada, exceto em ordem gerada de plano vencido, que mantém a data original.</li><li>HH prevista e realizada são digitadas em horas decimais (ex.: 2,5 = duas horas e meia).</li><li>A folha impressa traz identificação, escopo, tabela para apontamento manual do técnico com assinatura, encerramento transcrito pelo PCM e assinaturas.</li></ul>
+<h5>Cuidados</h5><ul><li>Excluir ordem não tem volta pelo app; só o backup restaura.</li><li>Inclua a tag no campo Equipamento / TAG para a ordem aparecer na ficha do equipamento e para a Programação reconhecer a equipe pelo responsável.</li></ul>
+</article><article class="doc-tela" id="doc-programacao">
+<h4>Programação Semanal</h4>
+<p class="doc-serve"><strong>Para que serve:</strong> Organizar a semana por dia e equipe, comparando HH programada com HH disponível antes da semana começar.</p>
+<h5>Como usar</h5><ol><li>Abra a tela e escolha Semana anterior, Esta semana ou Próxima semana. A semana vai de segunda a domingo.</li><li>Informe a HH disponível por dia da Mecânica e da Elétrica no topo; num dia diferente, ajuste direto no cartão do dia.</li><li>Confira a barra e o percentual de ocupação de cada dia/equipe e os cards da semana.</li><li>Remarque uma ordem pelas setinhas de dia anterior/seguinte ou escolhendo outra data no cartão dela.</li><li>Ordens vencidas, sem data prevista ou de semanas anteriores ficam na faixa do topo: traga para a semana pelo botão ou remarque na data ao lado.</li><li>Filtre por equipe e por tipo (Preventiva/Corretiva). Imprimir / PDF gera a semana por equipe em A4 paisagem; Exportar CSV baixa a programação.</li></ol>
+<h5>Regras importantes</h5><ul><li>As ordens abertas entram sozinhas pela data prevista: preventivas geradas pelos planos e corretivas abertas, sem redigitar. Concluída, Encerrada e Cancelada ficam fora.</li><li>Mecânica é azul, Elétrica é laranja. A equipe vem do campo Responsável/equipe da ordem; em ordem de plano sem equipe reconhecível, vale a equipe do plano; o resto cai em Sem equipe.</li><li>Ocupação de 85% a 100% é dia apertado (âmbar); acima de 100% é dia estourado (vermelho).</li><li>Remarcar muda a data prevista da ordem de verdade; ordem Aberta ou Planejada vira Programada.</li><li>Os filtros valem também para os cards, a faixa, o PDF e o CSV.</li></ul>
+<h5>Cuidados</h5><ul><li>Sem informar a HH disponível, não há percentual de ocupação.</li><li>Ordem sem data prevista não entra em nenhum dia: ela fica na faixa do topo até ser remarcada.</li></ul>
+</article><article class="doc-tela" id="doc-mapa52">
+<h4>Mapa de 52 Semanas</h4>
+<p class="doc-serve"><strong>Para que serve:</strong> Mostrar o ano inteiro das preventivas, semana a semana, e gerar o PDF por equipe.</p>
+<h5>Como usar</h5><ol><li>Cole coluna por coluna, uma linha por plano: Manutenção, Equipamento, Descrição do plano, FT, Equipe e Data da última manutenção.</li><li>Confira se todas as colunas têm o mesmo número de linhas; o app avisa qual ficou diferente.</li><li>Se as datas estiverem em outra planilha, use Alinhar datas: cole Plano e Data na ordem que estiverem e clique em Alinhar datas.</li><li>Digite o ano do mapa, escolha a equipe da prévia (Mecânica, Elétrica ou Todas) e clique em Gerar mapa.</li><li>Baixe PDF Mecânica ou PDF Elétrica. Limpar apaga as colunas principais.</li></ol>
+<h5>Regras importantes</h5><ul><li>Quem manda na periodicidade é o FT, em dias: o cálculo é data da última manutenção + FT, repetindo até cobrir o ano. LIMI é inspeção e LIMP é preventiva.</li><li>Mecânica é azul e Elétrica é laranja, na prévia e nos PDFs; cada PDF explica a cor da equipe.</li><li>No alinhamento, o app pega a data mais recente de cada plano e preenche a coluna de datas na ordem da lista principal, avisando os planos sem data. Data digitada manualmente na coluna principal dispensa o alinhamento.</li><li>Plano sem data ou sem FT não trava a geração: ele fica fora do mapa e é listado no aviso.</li><li>As colunas coladas ficam salvas neste navegador e entram no backup completo.</li></ul>
+<h5>Cuidados</h5><ul><li>Coluna desalinhada gera plano com dado do vizinho: confira as contagens antes de gerar.</li><li>Alinhar datas sobrescreve a coluna de datas dos planos encontrados; plano não encontrado mantém o que estava na coluna.</li></ul>
+</article><article class="doc-tela" id="doc-indicadores">
+<h4>Indicadores</h4>
+<p class="doc-serve"><strong>Para que serve:</strong> Calcular MTBF, MTTR, disponibilidade e os demais indicadores, salvar no histórico e atualizar o Dashboard.</p>
+<h5>Como usar</h5><ol><li>Jeito rápido: copie a tabela da última página do PDF do Dashboard Executivo, cole na caixa do topo e clique em Preencher, calcular e salvar.</li><li>Confira os campos e preencha Custo de Manutenção e Valor do Ativo na mão, se quiser o CPMV; eles não vêm da colagem.</li><li>Jeito manual: preencha equipamento, data e os blocos Tempo e Falhas, Custo e Equipamentos, Programação de OS e Backlog. Não precisa preencher tudo: cada indicador calcula com os campos dele.</li><li>Clique em Calcular. O resultado aparece na tela, salva no Histórico e atualiza os cards do Dashboard.</li><li>Depois de calcular, use PDF para o relatório de indicadores e CSV para baixar o histórico de métricas. Novo Cálculo limpa o formulário.</li></ol>
+<h5>Regras importantes</h5><ul><li>Fórmulas: MTBF = Tempo de Operação ÷ Paradas; MTTR = Tempo de Reparo ÷ Paradas; Confiabilidade = e^(-t/MTBF) × 100; Disponibilidade = MTBF ÷ (MTBF + MTTR) × 100; CPMV = Custo ÷ Valor do Ativo × 100; FMP = Preventiva Realizada ÷ Programada × 100; Cumprimento = HH Executadas ÷ HH Planejadas × 100; Backlog = Carga Horária Total ÷ Capacidade Disponível, em semanas; Taxa de Atraso = OS Atrasadas ÷ Total de OS × 100.</li><li>Tempos aceitam 49 min, 17:34 ou 17h34 e são mostrados na regra: abaixo de 60 em minutos; de 60 em diante em horas:minutos. HH também aceita esse formato.</li><li>Colar o mesmo equipamento e a mesma data atualiza o registro daquele período, sem duplicar. Cálculo manual repetido cria outro registro.</li><li>Meta de Disponibilidade mostrada no Dashboard: 85%. Backlog de referência citado na documentação antiga: entre 2 e 4 semanas.</li></ul>
+<h5>Cuidados</h5><ul><li>Valor negativo é bloqueado e campo vazio simplesmente não gera aquele indicador.</li><li>O CSV baixa todo o histórico de métricas, não só o cálculo da tela.</li></ul>
+</article><article class="doc-tela" id="doc-anotacoes">
+<h4>Anotações</h4>
+<p class="doc-serve"><strong>Para que serve:</strong> Bloco rápido de serviços a programar e lembretes de tarefas, com data e hora.</p>
+<h5>Como usar</h5><ol><li>Digite o serviço ou lembrete na caixa e clique em Adicionar Anotação.</li><li>Na lista, use Concluir para tachar, Desfazer para voltar, Alterar para corrigir o texto e Excluir para apagar.</li><li>O cartão ao lado mostra a data e a hora atuais.</li></ol>
+<h5>Regras importantes</h5><ul><li>A anotação é salva em maiúsculas, com data e hora da criação, neste navegador e ligada ao nome do login.</li><li>Anotações entram no backup completo.</li></ul>
+<h5>Cuidados</h5><ul><li>Limpar todas as anotações fica em Configurações e não tem volta pelo app.</li></ul>
+</article><article class="doc-tela" id="doc-historico">
+<h4>Histórico</h4>
+<p class="doc-serve"><strong>Para que serve:</strong> Consultar os cálculos de indicadores já salvos.</p>
+<h5>Como usar</h5><ol><li>Filtre por equipamento e/ou data; a lista atualiza ao digitar/escolher.</li><li>No ícone do olho, abra o cálculo em Indicadores para ver o resultado.</li><li>No ícone da lixeira, exclua um cálculo.</li><li>Exportar baixa o histórico em JSON; Importar lê um JSON de histórico e junta com o atual; Limpar apaga todo o histórico, com confirmação.</li></ol>
+<h5>Regras importantes</h5><ul><li>Cada registro guarda equipamento, data de referência, observações, resultados e o momento do cálculo.</li><li>Na importação, registro com o mesmo identificador é atualizado e os demais são acrescentados; arquivo inválido preserva o histórico atual.</li><li>Este histórico é só dos cálculos de indicadores; o histórico de ordens de cada equipamento fica na ficha em Equipamentos.</li></ul>
+<h5>Cuidados</h5><ul><li>Limpar apaga todos os cálculos e zera os cards do Dashboard. Faça backup antes.</li></ul>
+</article><article class="doc-tela" id="doc-config">
+<h4>Configurações</h4>
+<p class="doc-serve"><strong>Para que serve:</strong> Ver o usuário, cuidar do backup completo e limpar dados quando necessário.</p>
+<h5>Como usar</h5><ol><li>Confira o Usuário Atual e os totais de registros e anotações.</li><li>Em Backup completo, escolha o lembrete por tempo: 1 dia, 7 dias, 15 dias ou Desligado. O padrão é 7 dias.</li><li>Clique em Fazer backup agora para baixar o arquivo backup-pcm-AAAA-MM-DD.json e guarde fora do aparelho.</li><li>Para voltar os dados, clique em Restaurar backup, escolha o arquivo JSON e decida: JUNTAR com os dados atuais ou Substituir todos.</li></ol>
+<h5>Regras importantes</h5><ul><li>O backup completo leva equipamentos, planos, ordens, HH disponível da Programação Semanal, anotações, histórico de indicadores e colunas do Mapa 52 Semanas deste usuário.</li><li>Aviso de dados novos: ao criar, editar, excluir ou importar equipamentos, planos e ordens, salvar indicadores, remarcar na Programação ou mexer no Mapa, aparece o banner no topo com Fazer backup agora e Lembrar amanhã, sem esperar o prazo do lembrete.</li><li>Lembrar amanhã adia o aviso até o dia seguinte; fazer o backup limpa o aviso. O aviso de dados novos aparece mesmo com o lembrete por tempo desligado.</li><li>Restaurar juntando não duplica equipamento de mesma tag nem plano de mesmo código + equipamento.</li><li>Exportar todos os dados baixa somente o histórico de indicadores em JSON; para levar tudo, use o backup completo.</li></ul>
+<h5>Cuidados</h5><ul><li>Os dados ficam só neste navegador/aparelho: limpar dados do navegador, desinstalar apagando os dados ou trocar de aparelho sem backup apaga tudo.</li><li>Limpar todo o histórico e Limpar todas as anotações não têm volta pelo app. Faça backup antes.</li></ul>
+</article><article class="doc-tela" id="doc-documentacao">
+<h4>Documentação</h4>
+<p class="doc-serve"><strong>Para que serve:</strong> Esta tela: como o sistema funciona, tela por tela, para não perder nem esquecer.</p>
+<h5>Como usar</h5><ol><li>Use o índice no topo para pular direto para a tela procurada.</li><li>Use a busca para filtrar as seções por palavra, por exemplo “backup”, “FT” ou “HH”.</li><li>Cada tela explica para que serve, como usar, as regras importantes e os cuidados.</li></ol>
+<h5>Regras importantes</h5><ul><li>A documentação descreve o que existe hoje no app; função nova entra aqui quando for publicada.</li><li>O mesmo conteúdo fica guardado em arquivo Markdown fora do app, junto da cópia do projeto.</li></ul>
+<h5>Cuidados</h5><ul><li>Se uma tela mudar e a documentação não acompanhar, vale o comportamento da tela; avise para atualizar aqui.</li></ul>
+</article><article class="doc-tela" id="doc-agenda">
+<h4>Agenda PCM</h4>
+<p class="doc-serve"><strong>Para que serve:</strong> A rotina semanal padrão do PCM, de segunda a sexta, com horários e códigos ideais de cada bloco.</p>
+<h5>Como usar</h5><ol><li>Abra a tela e siga o dia da semana: cada bloco mostra horário, tarefa e a descrição do que fazer.</li><li>Os “Códigos ideais” de cada bloco apontam os números da tela Códigos Python para aquela tarefa.</li><li>Segunda concentra revisão da semana anterior, fechamento dos indicadores e entrega da programação; os outros dias mantêm revisão, base atualizada, preventivas, materiais, prioridades, consolidação da parada e entrega da programação.</li></ol>
+<h5>Regras importantes</h5><ul><li>É uma agenda de referência fixa da rotina CLT: não é editável na tela e não gera ordem nem compromisso sozinha.</li><li>A entrega da programação aos mecânicos e eletricista está prevista uma hora antes da parada da fábrica, antecipando na sexta.</li></ul>
+<h5>Cuidados</h5><ul><li>Não confunda com a Programação Semanal: a Agenda é a rotina do PCM; a Programação é onde as ordens da semana são distribuídas por dia e equipe.</li></ul>
+</article><article class="doc-tela" id="doc-codigos">
+<h4>Códigos Python</h4>
+<p class="doc-serve"><strong>Para que serve:</strong> Biblioteca de 38 códigos Python prontos para analisar a planilha do TOTVS e fechar o PCM.</p>
+<h5>Como usar</h5><ol><li>Ache o código pelo tema: conferência da planilha TOTVS, consulta de OMs por equipamento, controle de HH e cumprimento, backlog e carteira pendente, planos preventivos/equipes/planejadores, indicadores de falha, resumo gerencial, gráficos e salvar Excel/enviar resultados.</li><li>Leia a descrição e o resultado esperado de cada código.</li><li>Selecione e copie o código da tela e rode fora do app, no seu Python, sobre a planilha exportada, em geral Pasta2.xlsx, aba HH.</li><li>Ajuste nome do arquivo, aba e colunas se a sua exportação vier diferente.</li></ol>
+<h5>Regras importantes</h5><ul><li>Os códigos são de consulta e análise: eles leem a planilha e mostram resultado; não alteram o TOTVS nem os dados do PCM Pro.</li><li>Os números em “Resultado” são exemplos da base usada quando o código foi montado; na sua planilha, o valor muda.</li><li>A Agenda PCM indica, em cada bloco do dia, quais códigos usar.</li></ul>
+<h5>Cuidados</h5><ul><li>Rode primeiro os códigos de conferência da planilha; base com equipe ou data errada contamina todos os cálculos seguintes.</li></ul>
+</article><article class="doc-tela" id="doc-dashboard-executivo">
+<h4>Dashboard Executivo</h4>
+<p class="doc-serve"><strong>Para que serve:</strong> O código Python que gera o relatório executivo em PDF a partir da planilha de HH.</p>
+<h5>Como usar</h5><ol><li>Clique em Baixar .py para baixar dashboard_executivo_pcm.py, ou em Copiar código para colar num arquivo seu.</li><li>Coloque a planilha Pasta1.xlsx, aba HH, na mesma pasta do script.</li><li>Instale os requisitos uma vez: pip install pandas openpyxl matplotlib reportlab.</li><li>Rode o script fora do app; ele gera PCM_Relatorio_Executivo.pdf, com KPIs, backlog, aderência, eficiência, MTBF, MTTR, disponibilidade, gráficos e tabelas.</li><li>Copie a tabela da última página do PDF e cole em Indicadores, no botão Preencher, calcular e salvar.</li></ol>
+<h5>Regras importantes</h5><ul><li>A última página do PDF traz os valores prontos para os Indicadores; Custo de Manutenção e Valor do Ativo continuam manuais.</li><li>No código, a capacidade semanal e a base de 720 horas de operação são configurações ajustáveis conforme a equipe e o período.</li><li>A estrutura do PDF é a aprovada: acréscimos só no final, sem importação automática por ora.</li></ul>
+<h5>Cuidados</h5><ul><li>Quando o app atualizar, baixe o .py de novo para usar a versão final.</li><li>Se faltar coluna na aba HH, o script avisa quais colunas não encontrou; confira a exportação antes de mexer no código.</li></ul>
+</article>
+<p class="doc-rodape"><i class="fas fa-info-circle"></i> PCM Pro — ferramenta de apoio à decisão para manutenção industrial. Desenvolvido por Davidson.</p>
 </div>
 </div>
 
@@ -2748,7 +2746,7 @@ Desenvolvido por Davidson.
 </main>
 </div>
 
-<script src="script.js?v=20261217f"></script>
-<script src="pwa.js?v=20261217f"></script>
+<script src="script.js?v=20261217g"></script>
+<script src="pwa.js?v=20261217g"></script>
 </body>
 </html>

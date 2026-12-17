@@ -1728,3 +1728,21 @@ select.form-control option{background:#0b1220;color:#f8fafc}
 .pg-ordem-acoes .pg-data{flex:1;min-width:0;padding:4px 6px;font-size:.85rem}
 @media(max-width:1100px){.pg-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:800px){#page-programacao{padding:14px}.pg-filtros .form-control{width:100%}}
+
+/* DOCUMENTAÇÃO TELA POR TELA */
+#page-documentacao{background:#000;padding:16px;border-radius:20px}
+#page-documentacao .doc-card{background:#000 !important;border:1px solid #263449;border-radius:20px}
+.doc-geral{color:#cbd5e1;padding-left:20px;line-height:1.6}
+.doc-busca-label{display:block;margin-top:18px;font-weight:700}
+.doc-busca{margin:8px 0 14px;background:#0b1220 !important;color:#f0f6fc !important;border-color:#263449 !important}
+.doc-sem-resultado{color:#f59e0b;margin-bottom:12px}
+.doc-indice{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.doc-chip{color:#93c5fd;border:1px solid #263449;background:#111827;border-radius:999px;padding:6px 12px;text-decoration:none;font-size:.85rem}
+.doc-chip:hover,.doc-chip:focus{color:#fff;border-color:#2563eb}
+.doc-tela{background:#111827;border:1px solid #263449;border-left:4px solid #2563eb;border-radius:14px;padding:18px;margin-bottom:16px;scroll-margin-top:90px}
+.doc-tela h4{border-left:none;padding-left:0;margin-top:0}
+.doc-tela h5{color:#93c5fd;margin:16px 0 8px;font-size:.95rem}
+.doc-tela p,.doc-tela li{color:#cbd5e1;line-height:1.6;font-size:.92rem}
+.doc-tela ol,.doc-tela ul{padding-left:22px;margin-bottom:8px}
+.doc-serve{color:#f0f6fc !important}
+.doc-rodape{font-size:.8rem;color:#64748b !important;margin-top:16px;padding-top:16px;border-top:1px solid #263449}
