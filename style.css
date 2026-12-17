@@ -1746,3 +1746,13 @@ select.form-control option{background:#0b1220;color:#f8fafc}
 .doc-tela ol,.doc-tela ul{padding-left:22px;margin-bottom:8px}
 .doc-serve{color:#f0f6fc !important}
 .doc-rodape{font-size:.8rem;color:#64748b !important;margin-top:16px;padding-top:16px;border-top:1px solid #263449}
+
+/* Programação: técnicos x horas */
+.pg-hh-base-titulo{font-weight:700;color:#e2e8f0}
+.pg-hh-grupo{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;background:#0b1220;border:1px solid #263449;border-radius:10px;padding:6px 9px}
+.pg-hh-grupo strong{color:#f8fafc}
+.pg-tec-input{width:58px!important}
+.pg-hh-campos{display:inline-flex;flex-wrap:wrap;gap:5px;align-items:center}
+.pg-hh-origem{font-size:.72rem;color:#94a3b8;border:1px solid #334155;border-radius:999px;padding:1px 7px}
+.pg-hh-origem.proprio{color:#fcd34d;border-color:#92400e;background:rgba(245,158,11,.12);font-weight:700}
+.pg-voltar-padrao{padding:1px 8px;font-size:.72rem}

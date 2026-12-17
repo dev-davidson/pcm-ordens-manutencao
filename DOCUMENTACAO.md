@@ -157,7 +157,7 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 ### Como usar
 
 1. Abra a tela e escolha Semana anterior, Esta semana ou Próxima semana. A semana vai de segunda a domingo.
-2. Informe a HH disponível por dia da Mecânica e da Elétrica no topo; num dia diferente, ajuste direto no cartão do dia.
+2. No topo, informe o padrão de cada equipe: quantidade de técnicos × horas por técnico (ex.: 4 mecânicos × 8h = 32:00 h:min disponíveis por dia). Num dia com férias, afastamento ou saída, ajuste técnicos/horas direto no cartão do dia — só aquele dia muda, e o selo mostra “valor do dia” em vez de “padrão”, com botão para voltar ao padrão.
 3. Confira a barra e o percentual de ocupação de cada dia/equipe e os cards da semana.
 4. Remarque uma ordem pelas setinhas de dia anterior/seguinte ou escolhendo outra data no cartão dela.
 5. Ordens vencidas, sem data prevista ou de semanas anteriores ficam na faixa do topo: traga para a semana pelo botão ou remarque na data ao lado.
@@ -167,13 +167,13 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 
 - As ordens abertas entram sozinhas pela data prevista: preventivas geradas pelos planos e corretivas abertas, sem redigitar. Concluída, Encerrada e Cancelada ficam fora.
 - Mecânica é azul, Elétrica é laranja. A equipe vem do campo Responsável/equipe da ordem; em ordem de plano sem equipe reconhecível, vale a equipe do plano; o resto cai em Sem equipe.
-- Ocupação de 85% a 100% é dia apertado (âmbar); acima de 100% é dia estourado (vermelho).
+- A HH disponível de cada dia/equipe é técnicos × horas por técnico daquele dia; a ocupação, a barra, o dia estourado/apertado e os cards da semana usam esse total real de mão de obra. Ocupação de 85% a 100% é dia apertado (âmbar); acima de 100% é dia estourado (vermelho).
 - Remarcar muda a data prevista da ordem de verdade; ordem Aberta ou Planejada vira Programada.
 - Os filtros valem também para os cards, a faixa, o PDF e o CSV.
 
 ### Cuidados
 
-- Sem informar a HH disponível, não há percentual de ocupação.
+- Sem informar técnicos e horas, não há percentual de ocupação. Valor antigo de HH disponível foi convertido para 1 técnico × aquele valor, sem mudar o total.
 - Ordem sem data prevista não entra em nenhum dia: ela fica na faixa do topo até ser remarcada.
 
 ## Mapa de 52 Semanas {#mapa52}

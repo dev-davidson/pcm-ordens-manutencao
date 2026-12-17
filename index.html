@@ -18,7 +18,7 @@
 <script src="https://unpkg.com/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link rel="stylesheet" href="style.css?v=20261217g">
+<link rel="stylesheet" href="style.css?v=20261217h">
 </head>
 <body>
 
@@ -2545,9 +2545,9 @@ print(&#x27;CONTEM: Dashboard gerencial com KPIs de manutenção, gráficos anal
 </article><article class="doc-tela" id="doc-programacao">
 <h4>Programação Semanal</h4>
 <p class="doc-serve"><strong>Para que serve:</strong> Organizar a semana por dia e equipe, comparando HH programada com HH disponível antes da semana começar.</p>
-<h5>Como usar</h5><ol><li>Abra a tela e escolha Semana anterior, Esta semana ou Próxima semana. A semana vai de segunda a domingo.</li><li>Informe a HH disponível por dia da Mecânica e da Elétrica no topo; num dia diferente, ajuste direto no cartão do dia.</li><li>Confira a barra e o percentual de ocupação de cada dia/equipe e os cards da semana.</li><li>Remarque uma ordem pelas setinhas de dia anterior/seguinte ou escolhendo outra data no cartão dela.</li><li>Ordens vencidas, sem data prevista ou de semanas anteriores ficam na faixa do topo: traga para a semana pelo botão ou remarque na data ao lado.</li><li>Filtre por equipe e por tipo (Preventiva/Corretiva). Imprimir / PDF gera a semana por equipe em A4 paisagem; Exportar CSV baixa a programação.</li></ol>
-<h5>Regras importantes</h5><ul><li>As ordens abertas entram sozinhas pela data prevista: preventivas geradas pelos planos e corretivas abertas, sem redigitar. Concluída, Encerrada e Cancelada ficam fora.</li><li>Mecânica é azul, Elétrica é laranja. A equipe vem do campo Responsável/equipe da ordem; em ordem de plano sem equipe reconhecível, vale a equipe do plano; o resto cai em Sem equipe.</li><li>Ocupação de 85% a 100% é dia apertado (âmbar); acima de 100% é dia estourado (vermelho).</li><li>Remarcar muda a data prevista da ordem de verdade; ordem Aberta ou Planejada vira Programada.</li><li>Os filtros valem também para os cards, a faixa, o PDF e o CSV.</li></ul>
-<h5>Cuidados</h5><ul><li>Sem informar a HH disponível, não há percentual de ocupação.</li><li>Ordem sem data prevista não entra em nenhum dia: ela fica na faixa do topo até ser remarcada.</li></ul>
+<h5>Como usar</h5><ol><li>Abra a tela e escolha Semana anterior, Esta semana ou Próxima semana. A semana vai de segunda a domingo.</li><li>No topo, informe o padrão de cada equipe: quantidade de técnicos × horas por técnico (ex.: 4 mecânicos × 8h = 32:00 h:min disponíveis por dia). Num dia com férias, afastamento ou saída, ajuste técnicos/horas direto no cartão do dia — só aquele dia muda, e o selo mostra “valor do dia” em vez de “padrão”, com botão para voltar ao padrão.</li><li>Confira a barra e o percentual de ocupação de cada dia/equipe e os cards da semana.</li><li>Remarque uma ordem pelas setinhas de dia anterior/seguinte ou escolhendo outra data no cartão dela.</li><li>Ordens vencidas, sem data prevista ou de semanas anteriores ficam na faixa do topo: traga para a semana pelo botão ou remarque na data ao lado.</li><li>Filtre por equipe e por tipo (Preventiva/Corretiva). Imprimir / PDF gera a semana por equipe em A4 paisagem; Exportar CSV baixa a programação.</li></ol>
+<h5>Regras importantes</h5><ul><li>As ordens abertas entram sozinhas pela data prevista: preventivas geradas pelos planos e corretivas abertas, sem redigitar. Concluída, Encerrada e Cancelada ficam fora.</li><li>Mecânica é azul, Elétrica é laranja. A equipe vem do campo Responsável/equipe da ordem; em ordem de plano sem equipe reconhecível, vale a equipe do plano; o resto cai em Sem equipe.</li><li>A HH disponível de cada dia/equipe é técnicos × horas por técnico daquele dia; a ocupação, a barra, o dia estourado/apertado e os cards da semana usam esse total real de mão de obra. Ocupação de 85% a 100% é dia apertado (âmbar); acima de 100% é dia estourado (vermelho).</li><li>Remarcar muda a data prevista da ordem de verdade; ordem Aberta ou Planejada vira Programada.</li><li>Os filtros valem também para os cards, a faixa, o PDF e o CSV.</li></ul>
+<h5>Cuidados</h5><ul><li>Sem informar técnicos e horas, não há percentual de ocupação. Valor antigo de HH disponível foi convertido para 1 técnico × aquele valor, sem mudar o total.</li><li>Ordem sem data prevista não entra em nenhum dia: ela fica na faixa do topo até ser remarcada.</li></ul>
 </article><article class="doc-tela" id="doc-mapa52">
 <h4>Mapa de 52 Semanas</h4>
 <p class="doc-serve"><strong>Para que serve:</strong> Mostrar o ano inteiro das preventivas, semana a semana, e gerar o PDF por equipe.</p>
@@ -2703,9 +2703,10 @@ print(&#x27;CONTEM: Dashboard gerencial com KPIs de manutenção, gráficos anal
         <select id="pg-filtro-tipo" class="form-control" onchange="renderizarProgramacao()"><option value="">Todos os tipos</option><option>Preventiva</option><option>Corretiva</option></select>
       </div>
       <div class="pg-hh-base">
-        <label>HH disponível por dia — <span class="pl-equipe Mecânica">Mecânica</span> <input id="pg-hh-dia-mecanica" type="number" min="0" step="0.5" class="form-control pg-hh-input" placeholder="Ex.: 16" onchange="progSalvarHHDia('Mecânica',this.value)"></label>
-        <label><span class="pl-equipe Elétrica">Elétrica</span> <input id="pg-hh-dia-eletrica" type="number" min="0" step="0.5" class="form-control pg-hh-input" placeholder="Ex.: 8" onchange="progSalvarHHDia('Elétrica',this.value)"></label>
-        <small class="text-muted">Vale para todos os dias; num dia específico, ajuste direto no cartão do dia.</small>
+        <span class="pg-hh-base-titulo">HH disponível padrão por dia = técnicos × horas por técnico:</span>
+        <span class="pg-hh-grupo"><span class="pl-equipe Mecânica">Mecânica</span> <label><input id="pg-padrao-tec-mecanica" type="number" min="0" step="1" class="form-control pg-hh-input pg-tec-input" placeholder="Ex.: 4" title="Quantidade padrão de mecânicos por dia" onchange="progSalvarPadrao('Mecânica','tecnicos',this.value)"> técnicos</label> <span>×</span> <label><input id="pg-padrao-horas-mecanica" type="number" min="0" step="0.5" class="form-control pg-hh-input" placeholder="Ex.: 8" title="Horas padrão por mecânico" onchange="progSalvarPadrao('Mecânica','horas',this.value)"> h</label> <strong id="pg-padrao-total-mecanica"></strong></span>
+        <span class="pg-hh-grupo"><span class="pl-equipe Elétrica">Elétrica</span> <label><input id="pg-padrao-tec-eletrica" type="number" min="0" step="1" class="form-control pg-hh-input pg-tec-input" placeholder="Ex.: 2" title="Quantidade padrão de eletricistas por dia" onchange="progSalvarPadrao('Elétrica','tecnicos',this.value)"> técnicos</label> <span>×</span> <label><input id="pg-padrao-horas-eletrica" type="number" min="0" step="0.5" class="form-control pg-hh-input" placeholder="Ex.: 8" title="Horas padrão por eletricista" onchange="progSalvarPadrao('Elétrica','horas',this.value)"> h</label> <strong id="pg-padrao-total-eletrica"></strong></span>
+        <small class="text-muted">O padrão preenche todos os dias. Num dia com férias, afastamento ou saída, ajuste técnicos/horas direto no cartão do dia — só aquele dia muda.</small>
       </div>
     </div>
     <div id="pg-faixa" class="pg-faixa"></div>
@@ -2746,7 +2747,7 @@ print(&#x27;CONTEM: Dashboard gerencial com KPIs de manutenção, gráficos anal
 </main>
 </div>
 
-<script src="script.js?v=20261217g"></script>
-<script src="pwa.js?v=20261217g"></script>
+<script src="script.js?v=20261217h"></script>
+<script src="pwa.js?v=20261217h"></script>
 </body>
 </html>

@@ -1639,37 +1639,74 @@ function progMudarSemana(delta){
   renderizarProgramacao();
 }
 function chaveProgramacao(){ return `pcm_programacao_${usuarioAtual}`; }
+// HH disponível = quantidade de técnicos x horas por técnico, por dia/equipe.
+// Formato novo: {padrao:{equipe:{tecnicos,horas}},porData:{data:{equipe:{tecnicos,horas}}}}.
+// Migração: valor antigo solto (ex.: 8) vira 1 técnico x 8h, sem perder o total.
+function progNormEquipeCfg(v){
+  if(v&&typeof v==='object')return {tecnicos:String(v.tecnicos??'').trim(),horas:String(v.horas??'').trim()};
+  const txt=String(v??'').trim();
+  return txt?{tecnicos:'1',horas:txt}:{tecnicos:'',horas:''};
+}
+function progNormalizarConfig(c){
+  c=(c&&typeof c==='object')?c:{};
+  const padrao={},porData={};
+  ['Mecânica','Elétrica'].forEach(eq=>{
+    padrao[eq]=progNormEquipeCfg(c.padrao?.[eq]!==undefined?c.padrao[eq]:c.hhDia?.[eq]);
+  });
+  const origem=c.porData&&typeof c.porData==='object'?c.porData:(c.hhPorData&&typeof c.hhPorData==='object'?c.hhPorData:{});
+  Object.entries(origem).forEach(([data,equipes])=>{
+    if(!equipes||typeof equipes!=='object')return;
+    porData[data]={};
+    ['Mecânica','Elétrica'].forEach(eq=>{ if(equipes[eq]!==undefined)porData[data][eq]=progNormEquipeCfg(equipes[eq]); });
+    if(!Object.keys(porData[data]).length)delete porData[data];
+  });
+  return {padrao,porData,atualizadaEm:c.atualizadaEm||''};
+}
 function lerProgramacaoConfig(){
-  try{
-    const c=JSON.parse(localStorage.getItem(chaveProgramacao())||'{}')||{};
-    return {hhDia:{'Mecânica':'','Elétrica':'',...(c.hhDia||{})},hhPorData:(c.hhPorData&&typeof c.hhPorData==='object')?c.hhPorData:{},atualizadaEm:c.atualizadaEm||''};
-  }catch(e){ return {hhDia:{'Mecânica':'','Elétrica':''},hhPorData:{},atualizadaEm:''}; }
+  try{ return progNormalizarConfig(JSON.parse(localStorage.getItem(chaveProgramacao())||'{}')); }
+  catch(e){ return progNormalizarConfig({}); }
 }
 function salvarProgramacaoConfig(cfg,marcar=true){
+  cfg=progNormalizarConfig(cfg);
   cfg.atualizadaEm=new Date().toISOString();
   const ok=salvarLocalStorage(chaveProgramacao(),cfg);
   if(ok&&marcar)marcarDadosAlterados('programacao');
   return ok;
 }
-function progHHDisp(cfg,equipe,dataISO){
-  const porData=cfg.hhPorData?.[dataISO]?.[equipe];
-  const v=(porData!==undefined&&porData!=='')?porData:cfg.hhDia?.[equipe];
-  const n=Number(String(v??'').replace(',','.'));
-  return Number.isFinite(n)&&n>0?n:0;
+function progNum(v){const n=Number(String(v??'').replace(',','.'));return Number.isFinite(n)&&n>0?n:0;}
+function progEquipeDia(cfg,equipe,dataISO){
+  const proprio=cfg.porData?.[dataISO]?.[equipe];
+  const base=proprio!==undefined?proprio:(cfg.padrao?.[equipe]||{tecnicos:'',horas:''});
+  const tecnicos=progNum(base.tecnicos),horas=progNum(base.horas);
+  return {tecnicos:base.tecnicos??'',horas:base.horas??'',total:tecnicos*horas,proprio:proprio!==undefined};
 }
-function progSalvarHHDia(equipe,valor){
+function progHHDisp(cfg,equipe,dataISO){return progEquipeDia(cfg,equipe,dataISO).total;}
+function progSalvarPadrao(equipe,campo,valor){
   const cfg=lerProgramacaoConfig();
-  cfg.hhDia[equipe]=String(valor??'').trim();
+  cfg.padrao[equipe]=cfg.padrao[equipe]||{tecnicos:'',horas:''};
+  cfg.padrao[equipe][campo]=String(valor??'').trim();
   if(salvarProgramacaoConfig(cfg))renderizarProgramacao();
 }
-function progSalvarHHData(equipe,dataISO,valor){
+function progSalvarDia(equipe,dataISO,campo,valor){
   const cfg=lerProgramacaoConfig();
-  cfg.hhPorData[dataISO]=cfg.hhPorData[dataISO]||{};
-  const v=String(valor??'').trim();
-  if(v===''||v===String(cfg.hhDia[equipe]??'').trim()) delete cfg.hhPorData[dataISO][equipe];
-  else cfg.hhPorData[dataISO][equipe]=v;
+  const atual=progEquipeDia(cfg,equipe,dataISO);
+  const novo={tecnicos:String(atual.tecnicos??''),horas:String(atual.horas??'')};
+  novo[campo]=String(valor??'').trim();
+  const pad=cfg.padrao[equipe]||{tecnicos:'',horas:''};
+  cfg.porData[dataISO]=cfg.porData[dataISO]||{};
+  if(novo.tecnicos===String(pad.tecnicos??'')&&novo.horas===String(pad.horas??''))delete cfg.porData[dataISO][equipe];
+  else cfg.porData[dataISO][equipe]=novo;
+  if(!Object.keys(cfg.porData[dataISO]).length)delete cfg.porData[dataISO];
   if(salvarProgramacaoConfig(cfg))renderizarProgramacao();
 }
+function progVoltarPadrao(equipe,dataISO){
+  const cfg=lerProgramacaoConfig();
+  if(cfg.porData[dataISO]){delete cfg.porData[dataISO][equipe];if(!Object.keys(cfg.porData[dataISO]).length)delete cfg.porData[dataISO];}
+  if(salvarProgramacaoConfig(cfg))renderizarProgramacao();
+}
+// Compatibilidade com chamadas antigas (se restarem): valor solto = 1 técnico x valor.
+function progSalvarHHDia(equipe,valor){progSalvarPadrao(equipe,'horas',valor);}
+function progSalvarHHData(equipe,dataISO,valor){progSalvarDia(equipe,dataISO,'horas',valor);}
 function progEquipeOrdem(o){
   const resp=normalizarTextoEq(o.responsavel);
   if(resp.includes('eletr'))return 'Elétrica';
@@ -1731,10 +1768,15 @@ function renderizarProgramacao(){
   setTxt('pg-hh-disp',hhDisp>0?progFmtHH(hhDisp):'não informada');
   setTxt('pg-ocupacao',hhDisp>0?Math.round(hhProg/hhDisp*100)+'%':'—');
   setTxt('pg-vencidas',faixa.length);
-  const baseMec=document.getElementById('pg-hh-dia-mecanica');
-  const baseEle=document.getElementById('pg-hh-dia-eletrica');
-  if(baseMec&&document.activeElement!==baseMec)baseMec.value=cfg.hhDia['Mecânica']??'';
-  if(baseEle&&document.activeElement!==baseEle)baseEle.value=cfg.hhDia['Elétrica']??'';
+  [['Mecânica','mecanica'],['Elétrica','eletrica']].forEach(([eq,suf])=>{
+    const pad=cfg.padrao[eq]||{tecnicos:'',horas:''};
+    const elTec=document.getElementById('pg-padrao-tec-'+suf);
+    const elHor=document.getElementById('pg-padrao-horas-'+suf);
+    if(elTec&&document.activeElement!==elTec)elTec.value=pad.tecnicos??'';
+    if(elHor&&document.activeElement!==elHor)elHor.value=pad.horas??'';
+    const tot=progNum(pad.tecnicos)*progNum(pad.horas);
+    setTxt('pg-padrao-total-'+suf,tot>0?'= '+progFmtHH(tot)+'/dia':'');
+  });
   const faixaEl=document.getElementById('pg-faixa');
   if(faixaEl){
     faixaEl.innerHTML=faixa.length
@@ -1756,7 +1798,7 @@ function renderizarProgramacao(){
       const classe=estourado?'estourado':(apertado?'apertado':'');
       return `<section class="pg-equipe ${escapeHtml(equipe)} ${classe}">
         <div class="pg-equipe-topo"><strong>${escapeHtml(equipe)}</strong><span>${lista.length} orde${lista.length===1?'m':'ns'}</span></div>
-        <div class="pg-hh"><span>HH prog. <strong>${escapeHtml(progFmtHH(prog))}</strong></span>${equipe==='Sem equipe'?'':`<label>HH disp. <input type="number" min="0" step="0.5" class="form-control pg-hh-input" value="${disp||''}" placeholder="0" title="HH disponível desta equipe neste dia" onchange="progSalvarHHData('${equipe}','${iso}',this.value)"></label>`}</div>
+        <div class="pg-hh"><span>HH prog. <strong>${escapeHtml(progFmtHH(prog))}</strong></span>${equipe==='Sem equipe'?'':(()=>{const ed=progEquipeDia(cfg,equipe,iso);return `<span class="pg-hh-campos"><label>Téc. <input type="number" min="0" step="1" class="form-control pg-hh-input pg-tec-input" value="${escapeHtml(ed.tecnicos)}" placeholder="0" title="Quantidade de técnicos desta equipe neste dia" onchange="progSalvarDia('${equipe}','${iso}','tecnicos',this.value)"></label><span>×</span><label><input type="number" min="0" step="0.5" class="form-control pg-hh-input" value="${escapeHtml(ed.horas)}" placeholder="0" title="Horas por técnico neste dia" onchange="progSalvarDia('${equipe}','${iso}','horas',this.value)"> h</label><span>= <strong>${disp>0?escapeHtml(progFmtHH(disp)):'—'}</strong> disp.</span><span class="pg-hh-origem ${ed.proprio?'proprio':''}">${ed.proprio?'valor do dia':'padrão'}</span>${ed.proprio?`<button type="button" class="btn btn-outline-light btn-sm pg-voltar-padrao" title="Voltar ao padrão da equipe" onclick="progVoltarPadrao('${equipe}','${iso}')">voltar ao padrão</button>`:''}</span>`;})()}</div>
         ${equipe==='Sem equipe'?'':`<div class="pg-barra"><span style="width:${pct===null?0:Math.min(pct,100)}%"></span></div><div class="pg-ocupacao-txt ${classe}">${disp>0?`Ocupação ${pct}%${estourado?' — dia estourado!':apertado?' — dia apertado':''}`:(prog>0?'Informe a HH disponível para ver a ocupação':'Sem HH programada')}</div>`}
         <div class="pg-lista">${lista.length?lista.map(o=>progCardOrdem(o,false)).join(''):'<div class="pg-vazio">Sem ordens</div>'}</div>
       </section>`;
@@ -1819,7 +1861,7 @@ function imprimirProgramacao(){
       const lista=daSemana.filter(o=>String(o.dataPrevista||'').slice(0,10)===isos[i]&&o._equipe===equipe);
       const prog=progHH(lista),disp=equipe==='Sem equipe'?0:progHHDisp(cfg,equipe,isos[i]);
       const ordens=lista.length?lista.map(o=>`<div><strong>${escapeHtml(o.numero||'')}</strong> — ${escapeHtml(o.equipamento||'')} (${escapeHtml(o.tipo||'')}, HH ${escapeHtml(progFmtHH(o.hhPrevista))})<br><small>${escapeHtml(String(o.descricao||'').split('\n')[0])}</small></div>`).join(''):'—';
-      return `<tr><td><strong>${nomesDia[i]}</strong><br>${escapeHtml(dataBRPlano(dia))}</td><td>${ordens}</td><td>${escapeHtml(progFmtHH(prog))}</td><td>${disp>0?escapeHtml(progFmtHH(disp)):'—'}</td><td>${disp>0?Math.round(prog/disp*100)+'%'+(prog>disp?' ESTOURADO':''):'—'}</td></tr>`;
+      return `<tr><td><strong>${nomesDia[i]}</strong><br>${escapeHtml(dataBRPlano(dia))}</td><td>${ordens}</td><td>${escapeHtml(progFmtHH(prog))}</td><td>${disp>0?escapeHtml(progFmtHH(disp))+'<br><small>'+escapeHtml(String(progEquipeDia(cfg,equipe,isos[i]).tecnicos))+' téc. × '+escapeHtml(String(progEquipeDia(cfg,equipe,isos[i]).horas))+'h</small>':'—'}</td><td>${disp>0?Math.round(prog/disp*100)+'%'+(prog>disp?' ESTOURADO':''):'—'}</td></tr>`;
     }).join('');
     const totalProg=progHH(daSemana.filter(o=>o._equipe===equipe));
     const totalDisp=equipe==='Sem equipe'?0:isos.reduce((s,iso)=>s+progHHDisp(cfg,equipe,iso),0);
@@ -2007,12 +2049,15 @@ function restaurarBackupCompleto(event){
       planosBackup.forEach(pl=>{ const k=pl?normalizarTextoEq(pl.codigo)+'|'+normalizarTextoEq(pl.equipamento):''; if(pl&&pl.codigo&&!idsPl.has(pl.id)&&!chavesPl.has(k)){ planos.push(pl); chavesPl.add(k); idsPl.add(pl.id); } });
     }
     if(dados.programacao&&typeof dados.programacao==='object'){
-      const cfgBackup={hhDia:{'Mecânica':'','Elétrica':'',...(dados.programacao.hhDia||{})},hhPorData:(dados.programacao.hhPorData&&typeof dados.programacao.hhPorData==='object')?dados.programacao.hhPorData:{}};
+      const cfgBackup=progNormalizarConfig(dados.programacao);
       if(modo==='substituir'){ salvarProgramacaoConfig(cfgBackup,false); }
       else{
         const cfgAtual=lerProgramacaoConfig();
-        ['Mecânica','Elétrica'].forEach(eq=>{ if(!cfgAtual.hhDia[eq]&&cfgBackup.hhDia[eq])cfgAtual.hhDia[eq]=cfgBackup.hhDia[eq]; });
-        Object.entries(cfgBackup.hhPorData).forEach(([data,equipes])=>{ cfgAtual.hhPorData[data]={...(equipes||{}),...(cfgAtual.hhPorData[data]||{})}; });
+        ['Mecânica','Elétrica'].forEach(eq=>{
+          const atual=cfgAtual.padrao[eq]||{tecnicos:'',horas:''};
+          if(!atual.tecnicos&&!atual.horas)cfgAtual.padrao[eq]=cfgBackup.padrao[eq];
+        });
+        Object.entries(cfgBackup.porData).forEach(([data,equipes])=>{ cfgAtual.porData[data]={...(equipes||{}),...(cfgAtual.porData[data]||{})}; });
         salvarProgramacaoConfig(cfgAtual,false);
       }
     }
