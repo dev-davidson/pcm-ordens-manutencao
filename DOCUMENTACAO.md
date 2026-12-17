@@ -131,8 +131,8 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 ### Como usar
 
 1. Clique em Nova ordem. O número OM-ano-0001 é gerado sozinho.
-2. Preencha data de abertura, equipamento/TAG, setor, tipo, prioridade, solicitante, responsável/equipe, status, data prevista, HH prevista e descrição do serviço. Falha/necessidade e materiais/recursos ajudam a preparar o serviço.
-3. Salve. Busque por OM, equipamento ou descrição e filtre por status e tipo.
+2. Preencha data de abertura, equipamento/TAG, setor, tipo, prioridade, solicitante, responsável/equipe, status, data prevista, HH prevista (tempo do serviço), quantidade de técnicos e descrição do serviço. A tela mostra a HH total calculada: HH prevista × técnicos (ex.: 2,5h × 2 técnicos = 5,0 HH). Falha/necessidade e materiais/recursos ajudam a preparar o serviço.
+3. Salve. Busque por OM, equipamento ou descrição e filtre por status, tipo e equipe. A lista mostra a equipe de cada ordem (Mecânica azul, Elétrica laranja) e a HH total; os cards de ordens abertas e HH em aberto trazem a quebra por equipe.
 4. No ícone de editar, atualize a ordem; no de imprimir, abra a folha A4 da OM para imprimir/salvar em PDF; no de excluir, apague a ordem.
 5. Na conclusão, transcreva o apontamento do técnico: atividade/observação, nome, chapa/matrícula, data e hora de início e término, HH realizada e serviço executado/pendências. Mude o status para Concluída ou Encerrada e salve.
 6. Exportar CSV baixa as ordens.
@@ -142,7 +142,7 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 - Tipos: Corretiva, Preventiva, Preditiva, Inspeção, Melhoria e Lubrificação. Status: Aberta, Planejada, Programada, Em execução, Concluída, Encerrada e Cancelada.
 - Para Concluída/Encerrada é obrigatório: nome do técnico, chapa, início, término e HH realizada maior que zero. Término antes do início é bloqueado.
 - Data prevista anterior à abertura é bloqueada, exceto em ordem gerada de plano vencido, que mantém a data original.
-- HH prevista e realizada são digitadas em horas decimais (ex.: 2,5 = duas horas e meia).
+- HH prevista e realizada são digitadas em horas decimais (ex.: 2,5 = duas horas e meia). A HH prevista é o tempo do serviço; a HH total é esse tempo multiplicado pela quantidade de técnicos da ordem (padrão 1, mínimo 1; ordem antiga sem o campo vale 1). Cards, Programação Semanal, CSV e folha impressa somam/mostram a HH total, para bater com a mão de obra real. Ordem gerada de plano nasce com a equipe do plano e 1 técnico, editável depois.
 - A folha impressa traz identificação, escopo, tabela para apontamento manual do técnico com assinatura, encerramento transcrito pelo PCM e assinaturas.
 
 ### Cuidados
@@ -167,7 +167,7 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 
 - As ordens abertas entram sozinhas pela data prevista: preventivas geradas pelos planos e corretivas abertas, sem redigitar. Concluída, Encerrada e Cancelada ficam fora.
 - Mecânica é azul, Elétrica é laranja. A equipe vem do campo Responsável/equipe da ordem; em ordem de plano sem equipe reconhecível, vale a equipe do plano; o resto cai em Sem equipe.
-- A HH disponível de cada dia/equipe é técnicos × horas por técnico daquele dia; a ocupação, a barra, o dia estourado/apertado e os cards da semana usam esse total real de mão de obra. Ocupação de 85% a 100% é dia apertado (âmbar); acima de 100% é dia estourado (vermelho).
+- A HH programada de cada ordem é a HH total dela (tempo do serviço × quantidade de técnicos da ordem). A HH disponível de cada dia/equipe é técnicos × horas por técnico daquele dia; a ocupação, a barra, o dia estourado/apertado e os cards da semana usam esse total real de mão de obra. Ocupação de 85% a 100% é dia apertado (âmbar); acima de 100% é dia estourado (vermelho).
 - Remarcar muda a data prevista da ordem de verdade; ordem Aberta ou Planejada vira Programada.
 - Os filtros valem também para os cards, a faixa, o PDF e o CSV.
 

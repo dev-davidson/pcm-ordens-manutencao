@@ -1756,3 +1756,5 @@ select.form-control option{background:#0b1220;color:#f8fafc}
 .pg-hh-origem{font-size:.72rem;color:#94a3b8;border:1px solid #334155;border-radius:999px;padding:1px 7px}
 .pg-hh-origem.proprio{color:#fcd34d;border-color:#92400e;background:rgba(245,158,11,.12);font-weight:700}
 .pg-voltar-padrao{padding:1px 8px;font-size:.72rem}
+
+.om-stat-equipes{display:block;margin-top:4px;font-size:.78rem;color:#94a3b8}.om-hh-total{display:block;margin-top:4px;font-size:.8rem;color:#93c5fd;font-weight:700}.pl-equipe.Sem{color:#94a3b8}

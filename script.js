@@ -1334,6 +1334,7 @@ function montarOrdemDoPlano(plano,ordens){
     status:'Planejada',
     dataPrevista:proximaISO,
     hhPrevista:Number(plano.hhPrevista||0),
+    qtdTecnicos:1,
     hhRealizada:0,
     descricao,
     falha:`Manutenção preventiva programada (FT de ${plano.ft} dias). Última manutenção: ${dataBRPlano(plano.ultimaData)}.`,
@@ -1490,6 +1491,12 @@ function enviarPlanosAoMapa(){
 function chaveOrdens(){ return `pcm_ordens_${usuarioAtual}`; }
 function lerOrdens(){ return lerListaLocalStorage(chaveOrdens()); }
 function salvarOrdens(lista){ const ok=salvarLocalStorage(chaveOrdens(), lista); if(ok)marcarDadosAlterados('ordens'); return ok; }
+// Quantidade de técnicos da ordem (ordens antigas sem o campo valem 1).
+// HH prevista = tempo estimado do serviço; HH total = HH prevista x técnicos.
+function qtdTecnicosOrdem(o){ const n=Math.floor(Number(o?.qtdTecnicos)); return Number.isFinite(n)&&n>=1?n:1; }
+function hhTotalOrdem(o){ return (Number(o?.hhPrevista)||0)*qtdTecnicosOrdem(o); }
+function fmtHHDecimal(v){ return (Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:2}); }
+function atualizarHHTotalFormOM(){ const hh=Number(document.querySelector('#form-om [name="hhPrevista"]')?.value||0); const q=Math.max(1,Math.floor(Number(document.querySelector('#form-om [name="qtdTecnicos"]')?.value)||1)); const el=document.getElementById('om-hh-total-preview'); if(el)el.textContent=`HH total: ${fmtHHDecimal(hh)}h x ${q} técnico${q>1?'s':''} = ${fmtHHDecimal(hh*q)} HH`; }
 function proximoNumeroOM(){
  const ano=new Date().getFullYear(); const lista=lerOrdens();
  const numeros=lista.map(o=>Number(String(o.numero||'').split('-').pop())).filter(Number.isFinite);
@@ -1510,7 +1517,8 @@ function novaOrdemManutencao(id=null){
  <div><label>Responsável / equipe</label><input class="form-control" name="responsavel" value="${v('responsavel')}" maxlength="100"></div>
  <div><label>Status</label><select class="form-control" name="status">${['Aberta','Planejada','Programada','Em execução','Concluída','Encerrada','Cancelada'].map(x=>`<option ${((atual?.status||'Aberta')===x)?'selected':''}>${x}</option>`).join('')}</select></div>
  <div><label>Data prevista</label><input class="form-control" name="dataPrevista" type="date" value="${v('dataPrevista')}"></div>
- <div><label>HH prevista</label><input class="form-control" name="hhPrevista" type="number" min="0" step="0.01" value="${v('hhPrevista')}" placeholder="0,00"></div>
+ <div><label>HH prevista — tempo do serviço (h)</label><input class="form-control" name="hhPrevista" type="number" min="0" step="0.01" value="${v('hhPrevista')}" placeholder="0,00" oninput="atualizarHHTotalFormOM()"></div>
+ <div><label>Quantidade de técnicos</label><input class="form-control" name="qtdTecnicos" type="number" min="1" step="1" value="${atual?qtdTecnicosOrdem(atual):1}" oninput="atualizarHHTotalFormOM()"><small class="om-hh-total" id="om-hh-total-preview"></small></div>
  <div><label>HH realizada</label><input class="form-control" name="hhRealizada" type="number" min="0" step="0.01" value="${v('hhRealizada')}" placeholder="Preencher na conclusão"></div>
  <div class="om-span-2"><label>Descrição do serviço *</label><textarea class="form-control" name="descricao" required maxlength="2000">${v('descricao')}</textarea></div>
  <div><label>Falha / necessidade identificada</label><textarea class="form-control" name="falha" maxlength="1500">${v('falha')}</textarea></div>
@@ -1522,11 +1530,14 @@ function novaOrdemManutencao(id=null){
  <div><label>Data e hora de término</label><input class="form-control" name="dataHoraFim" type="datetime-local" value="${v('dataHoraFim')}"></div>
  <div class="om-span-2"><label>Serviço executado / observações de encerramento</label><textarea class="form-control" name="execucao" maxlength="2000">${v('execucao')}</textarea></div>
  </div><div class="om-actions"><button class="btn btn-primary" type="submit"><i class="fas fa-save"></i> Salvar ordem</button><button class="btn btn-outline-light" type="button" onclick="fecharFormOM()">Cancelar</button></div></form></section>`;
+ atualizarHHTotalFormOM();
  area.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function salvarOrdemManutencao(event,id){
  event.preventDefault(); const form=event.target; const fd=new FormData(form); const dados=Object.fromEntries(fd.entries());
  const hhPrevista=Number(dados.hhPrevista||0), hhRealizada=Number(dados.hhRealizada||0);
+ const qtdTecnicos=Math.floor(Number(dados.qtdTecnicos));
+ if(!Number.isFinite(qtdTecnicos)||qtdTecnicos<1){alert('A quantidade de técnicos deve ser pelo menos 1.');return;}
  if(hhPrevista<0||hhRealizada<0||!Number.isFinite(hhPrevista)||!Number.isFinite(hhRealizada)){alert('As horas não podem ser negativas.');return;}
  const ordemExistente=id?lerOrdens().find(o=>o.id===id):null;
  if(dados.dataPrevista&&dados.dataPrevista<dados.dataAbertura&&!ordemExistente?.planoId){alert('A data prevista não pode ser anterior à abertura da ordem.');return;}
@@ -1541,18 +1552,24 @@ function salvarOrdemManutencao(event,id){
    if(pendencias.length){alert('Para concluir a OM, preencha: '+pendencias.join(', ')+'.');return;}
  }
  const lista=lerOrdens(); const agora=new Date().toISOString();
- if(id){const i=lista.findIndex(o=>o.id===id);if(i<0){alert('Ordem não encontrada.');return;}lista[i]={...lista[i],...dados,hhPrevista,hhRealizada,atualizadaEm:agora};}
- else{lista.unshift({id:`om_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,numero:proximoNumeroOM(),...dados,hhPrevista,hhRealizada,criadaEm:agora,atualizadaEm:agora});}
+ if(id){const i=lista.findIndex(o=>o.id===id);if(i<0){alert('Ordem não encontrada.');return;}lista[i]={...lista[i],...dados,hhPrevista,qtdTecnicos,hhRealizada,atualizadaEm:agora};}
+ else{lista.unshift({id:`om_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,numero:proximoNumeroOM(),...dados,hhPrevista,qtdTecnicos,hhRealizada,criadaEm:agora,atualizadaEm:agora});}
  if(salvarOrdens(lista)){const salva=id?lista.find(o=>o.id===id):lista[0];atualizarPlanoAposConclusao(salva);fecharFormOM();renderizarOrdens();alert(id?'Ordem atualizada com sucesso.':'Ordem criada com sucesso.');}
 }
 function fecharFormOM(){document.getElementById('om-form-area').innerHTML='';}
 function renderizarOrdens(){
- const lista=lerOrdens(); const busca=(document.getElementById('om-busca')?.value||'').toLowerCase(); const status=document.getElementById('om-filtro-status')?.value||''; const tipo=document.getElementById('om-filtro-tipo')?.value||'';
+ const lista=lerOrdens(); const busca=(document.getElementById('om-busca')?.value||'').toLowerCase(); const status=document.getElementById('om-filtro-status')?.value||''; const tipo=document.getElementById('om-filtro-tipo')?.value||''; const equipe=document.getElementById('om-filtro-equipe')?.value||'';
  const abertas=lista.filter(o=>!['Concluída','Encerrada','Cancelada'].includes(o.status));
- document.getElementById('om-total-abertas').textContent=abertas.length;document.getElementById('om-total-execucao').textContent=lista.filter(o=>o.status==='Em execução').length;document.getElementById('om-total-concluidas').textContent=lista.filter(o=>['Concluída','Encerrada'].includes(o.status)).length;document.getElementById('om-hh-abertas').textContent=abertas.reduce((s,o)=>s+Number(o.hhPrevista||0),0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
- const filtradas=lista.filter(o=>(!status||o.status===status)&&(!tipo||o.tipo===tipo)&&(!busca||[o.numero,o.equipamento,o.descricao,o.setor].some(x=>String(x||'').toLowerCase().includes(busca))));
- const tbody=document.getElementById('om-tabela'); if(!filtradas.length){tbody.innerHTML='<tr><td colspan="7" class="om-empty">Nenhuma ordem encontrada para os filtros selecionados.</td></tr>';return;}
- tbody.innerHTML=filtradas.map(o=>`<tr><td><strong>${escapeHtml(o.numero)}</strong><br><small class="text-muted">${escapeHtml(o.dataAbertura||'')}</small></td><td>${escapeHtml(o.equipamento)}<br><small class="text-muted">${escapeHtml(o.setor||'')}</small></td><td>${escapeHtml(o.tipo)}<br><span class="om-prioridade ${escapeHtml(o.prioridade)}">${escapeHtml(o.prioridade)}</span></td><td>${escapeHtml(o.dataPrevista||'—')}</td><td><span class="om-status" data-status="${escapeHtml(o.status)}">${escapeHtml(o.status)}</span></td><td>${Number(o.hhPrevista||0).toLocaleString('pt-BR',{maximumFractionDigits:2})}</td><td><button class="om-icon-btn" title="Editar" onclick="novaOrdemManutencao('${o.id}')"><i class="fas fa-edit"></i></button><button class="om-icon-btn" title="Imprimir" onclick="imprimirOrdem('${o.id}')"><i class="fas fa-print"></i></button><button class="om-icon-btn" title="Excluir" onclick="excluirOrdem('${o.id}')"><i class="fas fa-trash"></i></button></td></tr>`).join('');
+ const quebra=(arr,fn)=>['Mecânica','Elétrica','Sem equipe'].map(eq=>{const sub=arr.filter(o=>progEquipeOrdem(o)===eq);return sub.length?`${eq} ${fn(sub)}`:null;}).filter(Boolean).join(' · ')||'—';
+ document.getElementById('om-total-abertas').textContent=abertas.length;
+ const elAb=document.getElementById('om-abertas-equipes'); if(elAb)elAb.textContent=quebra(abertas,sub=>sub.length);
+ document.getElementById('om-total-execucao').textContent=lista.filter(o=>o.status==='Em execução').length;
+ document.getElementById('om-total-concluidas').textContent=lista.filter(o=>['Concluída','Encerrada'].includes(o.status)).length;
+ document.getElementById('om-hh-abertas').textContent=fmtHHDecimal(abertas.reduce((s,o)=>s+hhTotalOrdem(o),0));
+ const elHH=document.getElementById('om-hh-equipes'); if(elHH)elHH.textContent=quebra(abertas,sub=>fmtHHDecimal(sub.reduce((s,o)=>s+hhTotalOrdem(o),0))+' HH');
+ const filtradas=lista.filter(o=>(!status||o.status===status)&&(!tipo||o.tipo===tipo)&&(!equipe||progEquipeOrdem(o)===equipe)&&(!busca||[o.numero,o.equipamento,o.descricao,o.setor,o.responsavel,progEquipeOrdem(o)].some(x=>String(x||'').toLowerCase().includes(busca))));
+ const tbody=document.getElementById('om-tabela'); if(!filtradas.length){tbody.innerHTML='<tr><td colspan="8" class="om-empty">Nenhuma ordem encontrada para os filtros selecionados.</td></tr>';return;}
+ tbody.innerHTML=filtradas.map(o=>{const eq=progEquipeOrdem(o);const q=qtdTecnicosOrdem(o);return `<tr><td><strong>${escapeHtml(o.numero)}</strong><br><small class="text-muted">${escapeHtml(o.dataAbertura||'')}</small></td><td>${escapeHtml(o.equipamento)}<br><small class="text-muted">${escapeHtml(o.setor||'')}</small></td><td><span class="pl-equipe ${escapeHtml(eq)}">${escapeHtml(eq)}</span>${o.responsavel&&normalizarTextoEq(o.responsavel)!==normalizarTextoEq(eq)?`<br><small class="text-muted">${escapeHtml(o.responsavel)}</small>`:''}</td><td>${escapeHtml(o.tipo)}<br><span class="om-prioridade ${escapeHtml(o.prioridade)}">${escapeHtml(o.prioridade)}</span></td><td>${escapeHtml(o.dataPrevista||'—')}</td><td><span class="om-status" data-status="${escapeHtml(o.status)}">${escapeHtml(o.status)}</span></td><td><strong>${fmtHHDecimal(hhTotalOrdem(o))} HH</strong><br><small class="text-muted">${fmtHHDecimal(o.hhPrevista)}h x ${q} téc.</small></td><td><button class="om-icon-btn" title="Editar" onclick="novaOrdemManutencao('${o.id}')"><i class="fas fa-edit"></i></button><button class="om-icon-btn" title="Imprimir" onclick="imprimirOrdem('${o.id}')"><i class="fas fa-print"></i></button><button class="om-icon-btn" title="Excluir" onclick="excluirOrdem('${o.id}')"><i class="fas fa-trash"></i></button></td></tr>`;}).join('');
 }
 function excluirOrdem(id){if(!confirm('Excluir esta ordem de manutenção?'))return;const nova=lerOrdens().filter(o=>o.id!==id);if(salvarOrdens(nova))renderizarOrdens();}
 function imprimirOrdem(id){
@@ -1564,6 +1581,9 @@ function imprimirOrdem(id){
  const tecnico=val(o.tecnicoNome,''),chapa=val(o.tecnicoChapa,'');
  const inicio=dataHoraBR(o.dataHoraInicio),fim=dataHoraBR(o.dataHoraFim);
  const hhPrev=Number(o.hhPrevista||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' H';
+ const qtdTec=qtdTecnicosOrdem(o);
+ const hhTotal=hhTotalOrdem(o).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' HH';
+ const equipeOM=progEquipeOrdem(o);
  const hhReal=Number(o.hhRealizada||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' H';
  const obs=val(o.observacaoAtividade,'');
  const exec=val(o.execucao,'');
@@ -1594,7 +1614,8 @@ function imprimirOrdem(id){
  <section class="section"><h2>01 · IDENTIFICAÇÃO DA ORDEM</h2><div class="grid">
  <div class="field"><span class="label">EQUIPAMENTO / TAG</span><span class="value">${val(o.equipamento)}</span></div><div class="field"><span class="label">SETOR / ÁREA</span><span class="value">${val(o.setor)}</span></div><div class="field"><span class="label">TIPO DE MANUTENÇÃO</span><span class="value">${val(o.tipo)}</span></div>
  <div class="field"><span class="label">DATA DE ABERTURA</span><span class="value">${dataBR(o.dataAbertura)}</span></div><div class="field"><span class="label">DATA PROGRAMADA</span><span class="value">${dataBR(o.dataPrevista)}</span></div><div class="field"><span class="label">PRIORIDADE</span><span class="value">${val(o.prioridade)}</span></div>
- <div class="field"><span class="label">SOLICITANTE</span><span class="value">${val(o.solicitante)}</span></div><div class="field"><span class="label">RESPONSÁVEL / EQUIPE</span><span class="value">${val(o.responsavel,'A DEFINIR')}</span></div><div class="field"><span class="label">HH PREVISTA PELO PCM</span><span class="value">${hhPrev}</span></div>
+ <div class="field"><span class="label">SOLICITANTE</span><span class="value">${val(o.solicitante)}</span></div><div class="field"><span class="label">RESPONSÁVEL / EQUIPE</span><span class="value">${val(o.responsavel,'A DEFINIR')}</span></div><div class="field"><span class="label">EQUIPE</span><span class="value">${val(equipeOM)}</span></div>
+ <div class="field"><span class="label">QUANTIDADE DE TÉCNICOS</span><span class="value">${qtdTec}</span></div><div class="field"><span class="label">HH PREVISTA PELO PCM (TEMPO DO SERVIÇO)</span><span class="value">${hhPrev}</span></div><div class="field"><span class="label">HH TOTAL (TEMPO X TÉCNICOS)</span><span class="value">${hhTotal}</span></div>
  </div></section>
  <section class="section"><h2>02 · ESCOPO DO SERVIÇO</h2><div class="textgrid">
  <div class="textblock"><span class="label">DESCRIÇÃO DO SERVIÇO</span><span class="value">${val(o.descricao)}</span></div>
@@ -1611,7 +1632,8 @@ function imprimirOrdem(id){
  <div class="field"><span class="label">CHAPA / MATRÍCULA</span><span class="value">${chapa||'—'}</span></div>
  <div class="field"><span class="label">DATA E HORA DE INÍCIO</span><span class="value">${inicio}</span></div>
  <div class="field"><span class="label">DATA E HORA DE TÉRMINO</span><span class="value">${fim}</span></div>
- <div class="field"><span class="label">HH PREVISTA</span><span class="value">${hhPrev}</span></div>
+ <div class="field"><span class="label">HH PREVISTA (TEMPO)</span><span class="value">${hhPrev}</span></div>
+ <div class="field"><span class="label">TÉCNICOS / HH TOTAL PREVISTA</span><span class="value">${qtdTec} TÉC. · ${hhTotal}</span></div>
  <div class="field"><span class="label">HH REALIZADA / APONTADA</span><span class="value">${hhReal}</span></div>
  <div class="field wide"><span class="label">OBSERVAÇÃO DA ATIVIDADE / TRANSCRIÇÃO</span><span class="value">${obs||'—'}</span></div>
  <div class="field wide"><span class="label">SERVIÇO EXECUTADO / PENDÊNCIAS</span><span class="value">${exec||'—'}</span></div>
@@ -1624,7 +1646,7 @@ function imprimirOrdem(id){
  w.document.open();w.document.write(html);w.document.close();
 }
 
-function exportarOrdensCSV(){const lista=lerOrdens();if(!lista.length){alert('Não existem ordens para exportar.');return;}const cols=['numero','dataAbertura','equipamento','setor','tipo','prioridade','solicitante','responsavel','status','dataPrevista','hhPrevista','hhRealizada','descricao','falha','materiais','execucao'];const csv='\uFEFF'+[cols.join(';'),...lista.map(o=>cols.map(k=>'"'+String(o[k]??'').replace(/"/g,'""')+'"').join(';'))].join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Ordens_Manutencao_PCM.csv';a.click();URL.revokeObjectURL(url);}
+function exportarOrdensCSV(){const lista=lerOrdens();if(!lista.length){alert('Não existem ordens para exportar.');return;}const cols=['numero','dataAbertura','equipamento','setor','tipo','prioridade','solicitante','responsavel','equipe','status','dataPrevista','hhPrevista','qtdTecnicos','hhTotal','hhRealizada','descricao','falha','materiais','execucao'];const csv='\uFEFF'+[cols.join(';'),...lista.map(o=>{const linha={...o,equipe:progEquipeOrdem(o),qtdTecnicos:qtdTecnicosOrdem(o),hhTotal:hhTotalOrdem(o)};return cols.map(k=>'"'+String(linha[k]??'').replace(/"/g,'""')+'"').join(';');})].join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Ordens_Manutencao_PCM.csv';a.click();URL.revokeObjectURL(url);}
 
 
 // ==================== PROGRAMAÇÃO SEMANAL ====================
@@ -1733,7 +1755,7 @@ function progDadosSemana(){
     .sort((a,b)=>String(a.dataPrevista||'9999').localeCompare(String(b.dataPrevista||'9999')));
   return {inicio,dias,isos,ordens,daSemana,faixa,cfg:lerProgramacaoConfig()};
 }
-function progHH(ordens){return ordens.reduce((s,o)=>s+(Number(o.hhPrevista)||0),0);}
+function progHH(ordens){return ordens.reduce((s,o)=>s+hhTotalOrdem(o),0);}
 function progFmtHH(horas){return formatarHorasMinutos((Number(horas)||0)*60);}
 function progCardOrdem(o,naFaixa){
   const dp=String(o.dataPrevista||'').slice(0,10);
@@ -1743,7 +1765,7 @@ function progCardOrdem(o,naFaixa){
     <div class="pg-ordem-topo"><strong>${escapeHtml(o.numero||'OM')}</strong><span class="pg-tipo">${escapeHtml(o.tipo||'')}</span></div>
     <div class="pg-ordem-eq">${escapeHtml(o.equipamento||'—')}</div>
     <div class="pg-ordem-desc">${escapeHtml(String(o.descricao||'').split('\n')[0])}</div>
-    <div class="pg-ordem-meta"><span>${escapeHtml(o._equipe)}</span><span>HH prev. ${escapeHtml(progFmtHH(o.hhPrevista))}</span><span>${escapeHtml(o.prioridade||'')}</span>${dp?`<span class="${vencida?'pg-vencida-txt':''}">${vencida?'Vencida ':''}${escapeHtml(dataBRPlano(dp))}</span>`:'<span class="pg-vencida-txt">Sem data prevista</span>'}</div>
+    <div class="pg-ordem-meta"><span>${escapeHtml(o._equipe)}</span><span>HH total ${escapeHtml(progFmtHH(hhTotalOrdem(o)))} (${escapeHtml(progFmtHH(o.hhPrevista))} x ${qtdTecnicosOrdem(o)} téc.)</span><span>${escapeHtml(o.prioridade||'')}</span>${dp?`<span class="${vencida?'pg-vencida-txt':''}">${vencida?'Vencida ':''}${escapeHtml(dataBRPlano(dp))}</span>`:'<span class="pg-vencida-txt">Sem data prevista</span>'}</div>
     <div class="pg-ordem-acoes">
       ${naFaixa?`<button class="om-icon-btn" title="Trazer para esta semana" onclick="progTrazerParaSemana('${o.id}')"><i class="fas fa-calendar-plus"></i></button>`:`<button class="om-icon-btn" title="Mover para o dia anterior" onclick="progMoverOrdem('${o.id}',-1)"><i class="fas fa-chevron-left"></i></button><button class="om-icon-btn" title="Mover para o dia seguinte" onclick="progMoverOrdem('${o.id}',1)"><i class="fas fa-chevron-right"></i></button>`}
       <input type="date" class="form-control pg-data" value="${escapeHtml(dp)}" title="Remarcar para esta data" onchange="progRemarcarOrdem('${o.id}',this.value)">
@@ -1839,13 +1861,13 @@ function exportarProgramacaoCSV(){
   const {inicio,fim,isos,dias,daSemana,faixa}=(()=>{const d=progDadosSemana();return {...d,fim:d.dias[6]};})();
   const nomesDia=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
   const linhas=[];
-  const push=(dia,o)=>linhas.push([dataBRPlano(inicio)+' a '+dataBRPlano(fim),dia,o.dataPrevista||'',o._equipe,o.numero||'',o.equipamento||'',o.tipo||'',o.prioridade||'',o.status||'',Number(o.hhPrevista)||0,progFmtHH(o.hhPrevista)]);
+  const push=(dia,o)=>linhas.push([dataBRPlano(inicio)+' a '+dataBRPlano(fim),dia,o.dataPrevista||'',o._equipe,o.numero||'',o.equipamento||'',o.tipo||'',o.prioridade||'',o.status||'',Number(o.hhPrevista)||0,qtdTecnicosOrdem(o),hhTotalOrdem(o),progFmtHH(hhTotalOrdem(o))]);
   faixa.forEach(o=>push('Vencida/sem data',o));
   isos.forEach((iso,i)=>daSemana.filter(o=>String(o.dataPrevista||'').slice(0,10)===iso)
     .sort((a,b)=>a._equipe.localeCompare(b._equipe)||String(a.numero).localeCompare(String(b.numero)))
     .forEach(o=>push(nomesDia[i],o)));
   if(!linhas.length){alert('Não há ordens nesta semana para exportar.');return;}
-  const cab=['semana','dia','data_prevista','equipe','ordem','equipamento','tipo','prioridade','status','hh_prevista','hh_prevista_formatada'];
+  const cab=['semana','dia','data_prevista','equipe','ordem','equipamento','tipo','prioridade','status','hh_prevista_tempo','qtd_tecnicos','hh_total','hh_total_formatada'];
   const csv='\uFEFF'+[cab.join(';'),...linhas.map(l=>l.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';'))].join('\r\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
   const url=URL.createObjectURL(blob);
@@ -1860,7 +1882,7 @@ function imprimirProgramacao(){
     const linhas=dias.map((dia,i)=>{
       const lista=daSemana.filter(o=>String(o.dataPrevista||'').slice(0,10)===isos[i]&&o._equipe===equipe);
       const prog=progHH(lista),disp=equipe==='Sem equipe'?0:progHHDisp(cfg,equipe,isos[i]);
-      const ordens=lista.length?lista.map(o=>`<div><strong>${escapeHtml(o.numero||'')}</strong> — ${escapeHtml(o.equipamento||'')} (${escapeHtml(o.tipo||'')}, HH ${escapeHtml(progFmtHH(o.hhPrevista))})<br><small>${escapeHtml(String(o.descricao||'').split('\n')[0])}</small></div>`).join(''):'—';
+      const ordens=lista.length?lista.map(o=>`<div><strong>${escapeHtml(o.numero||'')}</strong> — ${escapeHtml(o.equipamento||'')} (${escapeHtml(o.tipo||'')}, HH total ${escapeHtml(progFmtHH(hhTotalOrdem(o)))} = ${escapeHtml(progFmtHH(o.hhPrevista))} x ${qtdTecnicosOrdem(o)} téc.)<br><small>${escapeHtml(String(o.descricao||'').split('\n')[0])}</small></div>`).join(''):'—';
       return `<tr><td><strong>${nomesDia[i]}</strong><br>${escapeHtml(dataBRPlano(dia))}</td><td>${ordens}</td><td>${escapeHtml(progFmtHH(prog))}</td><td>${disp>0?escapeHtml(progFmtHH(disp))+'<br><small>'+escapeHtml(String(progEquipeDia(cfg,equipe,isos[i]).tecnicos))+' téc. × '+escapeHtml(String(progEquipeDia(cfg,equipe,isos[i]).horas))+'h</small>':'—'}</td><td>${disp>0?Math.round(prog/disp*100)+'%'+(prog>disp?' ESTOURADO':''):'—'}</td></tr>`;
     }).join('');
     const totalProg=progHH(daSemana.filter(o=>o._equipe===equipe));
@@ -1872,7 +1894,7 @@ function imprimirProgramacao(){
   <style>@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;font-size:10pt}h1{font-size:16pt;margin:0 0 2px;color:#17365d}.sub{color:#444;margin-bottom:12px}h2{font-size:12pt;margin:16px 0 6px;padding:5px 8px;color:#fff;background:#475569}h2.mecanica{background:#2563eb}h2.eletrica{background:#ea580c}table{width:100%;border-collapse:collapse}th,td{border:1px solid #94a3b8;padding:5px 7px;text-align:left;vertical-align:top}th{background:#e8eef5}small{color:#444}.faixa{border:2px solid #dc2626;padding:8px 10px;margin-top:16px}.faixa h2{background:#dc2626;margin:-8px -10px 8px}.footer{margin-top:14px;color:#555;font-size:8pt}</style></head><body>
   <h1>Programação Semanal de Manutenção</h1><div class="sub">Semana de ${escapeHtml(dataBRPlano(inicio))} a ${escapeHtml(dataBRPlano(dias[6]))} (segunda a domingo) · PCM Pro</div>
   ${secaoEquipe('Mecânica')}${secaoEquipe('Elétrica')}${daSemana.some(o=>o._equipe==='Sem equipe')?secaoEquipe('Sem equipe'):''}
-  ${faixa.length?`<section class="faixa"><h2>Vencidas / sem data prevista (${faixa.length})</h2>${faixa.map(o=>`<div><strong>${escapeHtml(o.numero||'')}</strong> — ${escapeHtml(o.equipamento||'')} (${escapeHtml(o._equipe)}, ${escapeHtml(o.tipo||'')}, HH ${escapeHtml(progFmtHH(o.hhPrevista))}, prevista ${o.dataPrevista?escapeHtml(dataBRPlano(o.dataPrevista)):'sem data'})</div>`).join('')}</section>`:''}
+  ${faixa.length?`<section class="faixa"><h2>Vencidas / sem data prevista (${faixa.length})</h2>${faixa.map(o=>`<div><strong>${escapeHtml(o.numero||'')}</strong> — ${escapeHtml(o.equipamento||'')} (${escapeHtml(o._equipe)}, ${escapeHtml(o.tipo||'')}, HH total ${escapeHtml(progFmtHH(hhTotalOrdem(o)))}, prevista ${o.dataPrevista?escapeHtml(dataBRPlano(o.dataPrevista)):'sem data'})</div>`).join('')}</section>`:''}
   <div class="footer">Gerado pelo PCM Pro em ${new Date().toLocaleString('pt-BR')}</div>
   <script>window.addEventListener('load',()=>{window.focus();window.print();});</script></body></html>`;
   const w=window.open('','_blank','width=1100,height=800');
