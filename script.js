@@ -308,6 +308,7 @@ if (pageId === 'anotacoes') carregarAnotacoes();
 if (pageId === 'ordens') renderizarOrdens();
 if (pageId === 'equipamentos') renderizarEquipamentos();
 if (pageId === 'planos') renderizarPlanos();
+if (pageId === 'programacao') renderizarProgramacao();
 }
 
 function formatarHorasMinutos(minutos) {
@@ -1625,6 +1626,218 @@ function imprimirOrdem(id){
 
 function exportarOrdensCSV(){const lista=lerOrdens();if(!lista.length){alert('Não existem ordens para exportar.');return;}const cols=['numero','dataAbertura','equipamento','setor','tipo','prioridade','solicitante','responsavel','status','dataPrevista','hhPrevista','hhRealizada','descricao','falha','materiais','execucao'];const csv='\uFEFF'+[cols.join(';'),...lista.map(o=>cols.map(k=>'"'+String(o[k]??'').replace(/"/g,'""')+'"').join(';'))].join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Ordens_Manutencao_PCM.csv';a.click();URL.revokeObjectURL(url);}
 
+
+// ==================== PROGRAMAÇÃO SEMANAL ====================
+// Semana de segunda a domingo. As ordens abertas entram sozinhas pela
+// data prevista: preventivas geradas pelos planos e corretivas abertas.
+// Remarcar aqui muda a data prevista da ordem de verdade.
+let progInicioSemana=null;
+function progSegunda(d=new Date()){const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x;}
+function progMudarSemana(delta){
+  if(delta===0) progInicioSemana=progSegunda();
+  else{ if(!progInicioSemana)progInicioSemana=progSegunda(); progInicioSemana=new Date(progInicioSemana); progInicioSemana.setDate(progInicioSemana.getDate()+delta*7); }
+  renderizarProgramacao();
+}
+function chaveProgramacao(){ return `pcm_programacao_${usuarioAtual}`; }
+function lerProgramacaoConfig(){
+  try{
+    const c=JSON.parse(localStorage.getItem(chaveProgramacao())||'{}')||{};
+    return {hhDia:{'Mecânica':'','Elétrica':'',...(c.hhDia||{})},hhPorData:(c.hhPorData&&typeof c.hhPorData==='object')?c.hhPorData:{},atualizadaEm:c.atualizadaEm||''};
+  }catch(e){ return {hhDia:{'Mecânica':'','Elétrica':''},hhPorData:{},atualizadaEm:''}; }
+}
+function salvarProgramacaoConfig(cfg,marcar=true){
+  cfg.atualizadaEm=new Date().toISOString();
+  const ok=salvarLocalStorage(chaveProgramacao(),cfg);
+  if(ok&&marcar)marcarDadosAlterados('programacao');
+  return ok;
+}
+function progHHDisp(cfg,equipe,dataISO){
+  const porData=cfg.hhPorData?.[dataISO]?.[equipe];
+  const v=(porData!==undefined&&porData!=='')?porData:cfg.hhDia?.[equipe];
+  const n=Number(String(v??'').replace(',','.'));
+  return Number.isFinite(n)&&n>0?n:0;
+}
+function progSalvarHHDia(equipe,valor){
+  const cfg=lerProgramacaoConfig();
+  cfg.hhDia[equipe]=String(valor??'').trim();
+  if(salvarProgramacaoConfig(cfg))renderizarProgramacao();
+}
+function progSalvarHHData(equipe,dataISO,valor){
+  const cfg=lerProgramacaoConfig();
+  cfg.hhPorData[dataISO]=cfg.hhPorData[dataISO]||{};
+  const v=String(valor??'').trim();
+  if(v===''||v===String(cfg.hhDia[equipe]??'').trim()) delete cfg.hhPorData[dataISO][equipe];
+  else cfg.hhPorData[dataISO][equipe]=v;
+  if(salvarProgramacaoConfig(cfg))renderizarProgramacao();
+}
+function progEquipeOrdem(o){
+  const resp=normalizarTextoEq(o.responsavel);
+  if(resp.includes('eletr'))return 'Elétrica';
+  if(resp.includes('mecan'))return 'Mecânica';
+  if(o.planoId){const p=lerPlanos().find(x=>x.id===o.planoId);if(p)return equipeValidaPlano(p.equipe);}
+  return 'Sem equipe';
+}
+function progOrdensFiltradas(){
+  const equipe=document.getElementById('pg-filtro-equipe')?.value||'';
+  const tipo=document.getElementById('pg-filtro-tipo')?.value||'';
+  return lerOrdens()
+    .filter(o=>!['Concluída','Encerrada','Cancelada'].includes(o.status))
+    .map(o=>({...o,_equipe:progEquipeOrdem(o)}))
+    .filter(o=>(!equipe||o._equipe===equipe)&&(!tipo||o.tipo===tipo));
+}
+function progDadosSemana(){
+  if(!progInicioSemana)progInicioSemana=progSegunda();
+  const inicio=new Date(progInicioSemana); inicio.setHours(0,0,0,0);
+  const dias=Array.from({length:7},(_,i)=>{const d=new Date(inicio);d.setDate(d.getDate()+i);return d;});
+  const isos=dias.map(d=>dataLocalISO(d));
+  const ordens=progOrdensFiltradas();
+  const daSemana=ordens.filter(o=>isos.includes(String(o.dataPrevista||'').slice(0,10)));
+  const faixa=ordens.filter(o=>{const dp=String(o.dataPrevista||'').slice(0,10);return !dp||dp<isos[0];})
+    .sort((a,b)=>String(a.dataPrevista||'9999').localeCompare(String(b.dataPrevista||'9999')));
+  return {inicio,dias,isos,ordens,daSemana,faixa,cfg:lerProgramacaoConfig()};
+}
+function progHH(ordens){return ordens.reduce((s,o)=>s+(Number(o.hhPrevista)||0),0);}
+function progFmtHH(horas){return formatarHorasMinutos((Number(horas)||0)*60);}
+function progCardOrdem(o,naFaixa){
+  const dp=String(o.dataPrevista||'').slice(0,10);
+  const hojeISO=dataLocalISO();
+  const vencida=dp&&dp<hojeISO;
+  return `<article class="pg-ordem ${escapeHtml(o._equipe)}">
+    <div class="pg-ordem-topo"><strong>${escapeHtml(o.numero||'OM')}</strong><span class="pg-tipo">${escapeHtml(o.tipo||'')}</span></div>
+    <div class="pg-ordem-eq">${escapeHtml(o.equipamento||'—')}</div>
+    <div class="pg-ordem-desc">${escapeHtml(String(o.descricao||'').split('\n')[0])}</div>
+    <div class="pg-ordem-meta"><span>${escapeHtml(o._equipe)}</span><span>HH prev. ${escapeHtml(progFmtHH(o.hhPrevista))}</span><span>${escapeHtml(o.prioridade||'')}</span>${dp?`<span class="${vencida?'pg-vencida-txt':''}">${vencida?'Vencida ':''}${escapeHtml(dataBRPlano(dp))}</span>`:'<span class="pg-vencida-txt">Sem data prevista</span>'}</div>
+    <div class="pg-ordem-acoes">
+      ${naFaixa?`<button class="om-icon-btn" title="Trazer para esta semana" onclick="progTrazerParaSemana('${o.id}')"><i class="fas fa-calendar-plus"></i></button>`:`<button class="om-icon-btn" title="Mover para o dia anterior" onclick="progMoverOrdem('${o.id}',-1)"><i class="fas fa-chevron-left"></i></button><button class="om-icon-btn" title="Mover para o dia seguinte" onclick="progMoverOrdem('${o.id}',1)"><i class="fas fa-chevron-right"></i></button>`}
+      <input type="date" class="form-control pg-data" value="${escapeHtml(dp)}" title="Remarcar para esta data" onchange="progRemarcarOrdem('${o.id}',this.value)">
+    </div>
+  </article>`;
+}
+function renderizarProgramacao(){
+  const grade=document.getElementById('pg-grade');
+  if(!grade)return;
+  const {inicio,dias,isos,daSemana,faixa,cfg}=progDadosSemana();
+  const nomesDia=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
+  const fim=dias[6];
+  const rotulo=document.getElementById('pg-semana-label');
+  if(rotulo)rotulo.textContent=`Semana de ${dataBRPlano(inicio)} a ${dataBRPlano(fim)} (segunda a domingo)`;
+  const equipeFiltro=document.getElementById('pg-filtro-equipe')?.value||'';
+  const equipesHH=equipeFiltro&&equipeFiltro!=='Sem equipe'?[equipeFiltro]:['Mecânica','Elétrica'];
+  const hhProg=progHH(daSemana);
+  const hhDisp=isos.reduce((s,iso)=>s+equipesHH.reduce((a,eq)=>a+progHHDisp(cfg,eq,iso),0),0);
+  const setTxt=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
+  setTxt('pg-total',daSemana.length);
+  setTxt('pg-hh-prog',progFmtHH(hhProg));
+  setTxt('pg-hh-disp',hhDisp>0?progFmtHH(hhDisp):'não informada');
+  setTxt('pg-ocupacao',hhDisp>0?Math.round(hhProg/hhDisp*100)+'%':'—');
+  setTxt('pg-vencidas',faixa.length);
+  const baseMec=document.getElementById('pg-hh-dia-mecanica');
+  const baseEle=document.getElementById('pg-hh-dia-eletrica');
+  if(baseMec&&document.activeElement!==baseMec)baseMec.value=cfg.hhDia['Mecânica']??'';
+  if(baseEle&&document.activeElement!==baseEle)baseEle.value=cfg.hhDia['Elétrica']??'';
+  const faixaEl=document.getElementById('pg-faixa');
+  if(faixaEl){
+    faixaEl.innerHTML=faixa.length
+      ?`<div class="pg-faixa-titulo"><i class="fas fa-triangle-exclamation"></i> Vencidas, sem data prevista ou de semanas anteriores (${faixa.length}) — traga para a semana ou remarque na data ao lado</div><div class="pg-faixa-lista">${faixa.map(o=>progCardOrdem(o,true)).join('')}</div>`
+      :`<div class="pg-faixa-titulo ok"><i class="fas fa-circle-check"></i> Nenhuma ordem vencida ou sem data prevista.</div>`;
+  }
+  const hojeISO=dataLocalISO();
+  grade.innerHTML=dias.map((dia,i)=>{
+    const iso=isos[i];
+    const doDia=daSemana.filter(o=>String(o.dataPrevista||'').slice(0,10)===iso);
+    const secoes=['Mecânica','Elétrica','Sem equipe'].map(equipe=>{
+      const lista=doDia.filter(o=>o._equipe===equipe);
+      if(equipe==='Sem equipe'&&!lista.length)return '';
+      const prog=progHH(lista);
+      const disp=equipe==='Sem equipe'?0:progHHDisp(cfg,equipe,iso);
+      const pct=disp>0?Math.round(prog/disp*100):null;
+      const estourado=disp>0&&prog>disp;
+      const apertado=disp>0&&!estourado&&pct>=85;
+      const classe=estourado?'estourado':(apertado?'apertado':'');
+      return `<section class="pg-equipe ${escapeHtml(equipe)} ${classe}">
+        <div class="pg-equipe-topo"><strong>${escapeHtml(equipe)}</strong><span>${lista.length} orde${lista.length===1?'m':'ns'}</span></div>
+        <div class="pg-hh"><span>HH prog. <strong>${escapeHtml(progFmtHH(prog))}</strong></span>${equipe==='Sem equipe'?'':`<label>HH disp. <input type="number" min="0" step="0.5" class="form-control pg-hh-input" value="${disp||''}" placeholder="0" title="HH disponível desta equipe neste dia" onchange="progSalvarHHData('${equipe}','${iso}',this.value)"></label>`}</div>
+        ${equipe==='Sem equipe'?'':`<div class="pg-barra"><span style="width:${pct===null?0:Math.min(pct,100)}%"></span></div><div class="pg-ocupacao-txt ${classe}">${disp>0?`Ocupação ${pct}%${estourado?' — dia estourado!':apertado?' — dia apertado':''}`:(prog>0?'Informe a HH disponível para ver a ocupação':'Sem HH programada')}</div>`}
+        <div class="pg-lista">${lista.length?lista.map(o=>progCardOrdem(o,false)).join(''):'<div class="pg-vazio">Sem ordens</div>'}</div>
+      </section>`;
+    }).join('');
+    return `<div class="pg-dia ${iso===hojeISO?'hoje':''}">
+      <div class="pg-dia-topo"><strong>${nomesDia[i]}</strong><span>${escapeHtml(dataBRPlano(dia))}${iso===hojeISO?' · hoje':''}</span></div>
+      ${secoes}
+    </div>`;
+  }).join('');
+}
+function progAtualizarOrdem(id,novaDataISO){
+  if(!mapa52ParseData(novaDataISO))return false;
+  const lista=lerOrdens();
+  const i=lista.findIndex(o=>o.id===id);
+  if(i<0)return false;
+  const status=['Aberta','Planejada'].includes(lista[i].status)?'Programada':lista[i].status;
+  lista[i]={...lista[i],dataPrevista:novaDataISO,status,atualizadaEm:new Date().toISOString()};
+  return salvarOrdens(lista);
+}
+function progRemarcarOrdem(id,novaDataISO){
+  if(!novaDataISO)return;
+  if(progAtualizarOrdem(id,novaDataISO))renderizarProgramacao();
+}
+function progMoverOrdem(id,dias){
+  const o=lerOrdens().find(x=>x.id===id);
+  if(!o)return;
+  const base=mapa52ParseData(String(o.dataPrevista||'').slice(0,10))||progSegunda();
+  base.setDate(base.getDate()+dias);
+  if(progAtualizarOrdem(id,dataLocalISO(base)))renderizarProgramacao();
+}
+function progTrazerParaSemana(id){
+  const {inicio,isos}=progDadosSemana();
+  const hojeISO=dataLocalISO();
+  const destino=isos.includes(hojeISO)?hojeISO:dataLocalISO(inicio);
+  if(progAtualizarOrdem(id,destino))renderizarProgramacao();
+}
+function exportarProgramacaoCSV(){
+  const {inicio,fim,isos,dias,daSemana,faixa}=(()=>{const d=progDadosSemana();return {...d,fim:d.dias[6]};})();
+  const nomesDia=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
+  const linhas=[];
+  const push=(dia,o)=>linhas.push([dataBRPlano(inicio)+' a '+dataBRPlano(fim),dia,o.dataPrevista||'',o._equipe,o.numero||'',o.equipamento||'',o.tipo||'',o.prioridade||'',o.status||'',Number(o.hhPrevista)||0,progFmtHH(o.hhPrevista)]);
+  faixa.forEach(o=>push('Vencida/sem data',o));
+  isos.forEach((iso,i)=>daSemana.filter(o=>String(o.dataPrevista||'').slice(0,10)===iso)
+    .sort((a,b)=>a._equipe.localeCompare(b._equipe)||String(a.numero).localeCompare(String(b.numero)))
+    .forEach(o=>push(nomesDia[i],o)));
+  if(!linhas.length){alert('Não há ordens nesta semana para exportar.');return;}
+  const cab=['semana','dia','data_prevista','equipe','ordem','equipamento','tipo','prioridade','status','hh_prevista','hh_prevista_formatada'];
+  const csv='\uFEFF'+[cab.join(';'),...linhas.map(l=>l.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';'))].join('\r\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download=`Programacao_Semanal_${isos[0]}.csv`;a.click();
+  URL.revokeObjectURL(url);
+}
+function imprimirProgramacao(){
+  const {inicio,dias,isos,daSemana,faixa,cfg}=progDadosSemana();
+  const nomesDia=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
+  const secaoEquipe=(equipe)=>{
+    const linhas=dias.map((dia,i)=>{
+      const lista=daSemana.filter(o=>String(o.dataPrevista||'').slice(0,10)===isos[i]&&o._equipe===equipe);
+      const prog=progHH(lista),disp=equipe==='Sem equipe'?0:progHHDisp(cfg,equipe,isos[i]);
+      const ordens=lista.length?lista.map(o=>`<div><strong>${escapeHtml(o.numero||'')}</strong> — ${escapeHtml(o.equipamento||'')} (${escapeHtml(o.tipo||'')}, HH ${escapeHtml(progFmtHH(o.hhPrevista))})<br><small>${escapeHtml(String(o.descricao||'').split('\n')[0])}</small></div>`).join(''):'—';
+      return `<tr><td><strong>${nomesDia[i]}</strong><br>${escapeHtml(dataBRPlano(dia))}</td><td>${ordens}</td><td>${escapeHtml(progFmtHH(prog))}</td><td>${disp>0?escapeHtml(progFmtHH(disp)):'—'}</td><td>${disp>0?Math.round(prog/disp*100)+'%'+(prog>disp?' ESTOURADO':''):'—'}</td></tr>`;
+    }).join('');
+    const totalProg=progHH(daSemana.filter(o=>o._equipe===equipe));
+    const totalDisp=equipe==='Sem equipe'?0:isos.reduce((s,iso)=>s+progHHDisp(cfg,equipe,iso),0);
+    return `<h2 class="${equipe==='Elétrica'?'eletrica':equipe==='Mecânica'?'mecanica':''}">${escapeHtml(equipe)} — HH programada ${escapeHtml(progFmtHH(totalProg))}${totalDisp>0?` de ${escapeHtml(progFmtHH(totalDisp))} disponíveis (${Math.round(totalProg/totalDisp*100)}%)`:''}</h2>
+    <table><thead><tr><th style="width:13%">Dia</th><th>Ordens</th><th style="width:12%">HH prog.</th><th style="width:12%">HH disp.</th><th style="width:13%">Ocupação</th></tr></thead><tbody>${linhas}</tbody></table>`;
+  };
+  const html=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Programação Semanal ${escapeHtml(dataBRPlano(inicio))} a ${escapeHtml(dataBRPlano(dias[6]))}</title>
+  <style>@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;font-size:10pt}h1{font-size:16pt;margin:0 0 2px;color:#17365d}.sub{color:#444;margin-bottom:12px}h2{font-size:12pt;margin:16px 0 6px;padding:5px 8px;color:#fff;background:#475569}h2.mecanica{background:#2563eb}h2.eletrica{background:#ea580c}table{width:100%;border-collapse:collapse}th,td{border:1px solid #94a3b8;padding:5px 7px;text-align:left;vertical-align:top}th{background:#e8eef5}small{color:#444}.faixa{border:2px solid #dc2626;padding:8px 10px;margin-top:16px}.faixa h2{background:#dc2626;margin:-8px -10px 8px}.footer{margin-top:14px;color:#555;font-size:8pt}</style></head><body>
+  <h1>Programação Semanal de Manutenção</h1><div class="sub">Semana de ${escapeHtml(dataBRPlano(inicio))} a ${escapeHtml(dataBRPlano(dias[6]))} (segunda a domingo) · PCM Pro</div>
+  ${secaoEquipe('Mecânica')}${secaoEquipe('Elétrica')}${daSemana.some(o=>o._equipe==='Sem equipe')?secaoEquipe('Sem equipe'):''}
+  ${faixa.length?`<section class="faixa"><h2>Vencidas / sem data prevista (${faixa.length})</h2>${faixa.map(o=>`<div><strong>${escapeHtml(o.numero||'')}</strong> — ${escapeHtml(o.equipamento||'')} (${escapeHtml(o._equipe)}, ${escapeHtml(o.tipo||'')}, HH ${escapeHtml(progFmtHH(o.hhPrevista))}, prevista ${o.dataPrevista?escapeHtml(dataBRPlano(o.dataPrevista)):'sem data'})</div>`).join('')}</section>`:''}
+  <div class="footer">Gerado pelo PCM Pro em ${new Date().toLocaleString('pt-BR')}</div>
+  <script>window.addEventListener('load',()=>{window.focus();window.print();});</script></body></html>`;
+  const w=window.open('','_blank','width=1100,height=800');
+  if(!w){alert('O navegador bloqueou a janela de impressão. Permita pop-ups para este arquivo e tente novamente.');return;}
+  w.document.open();w.document.write(html);w.document.close();
+}
+
 // ==================== INICIALIZAÇÃO ====================
 document.addEventListener('DOMContentLoaded', () => {
 criarModalAlterar();
@@ -1732,7 +1945,7 @@ function marcarDadosAlterados(origem, silencioso){
 function detectarDadosNovos(m){
   const limite=m.ultimoBackup?new Date(m.ultimoBackup).getTime():0;
   let maisNovo=0;
-  [...lerEquipamentos(),...lerPlanos(),...lerOrdens()].forEach(x=>{
+  [...lerEquipamentos(),...lerPlanos(),...lerOrdens(),lerProgramacaoConfig()].forEach(x=>{
     [x&&x.atualizadaEm,x&&x.criadaEm].forEach(v=>{
       const t=v?new Date(v).getTime():0;
       if(Number.isFinite(t)&&t>maisNovo)maisNovo=t;
@@ -1750,6 +1963,7 @@ function fazerBackupCompleto(){
     equipamentos:lerEquipamentos(),
     planos:lerPlanos(),
     ordens:lerOrdens(),
+    programacao:lerProgramacaoConfig(),
     anotacoes:lerListaLocalStorage(`pcm_anotacoes_${usuarioAtual}`),
     historico:lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`),
     mapa52:(()=>{try{return JSON.parse(localStorage.getItem('pcmProMapa52')||'null');}catch(e){return null;}})()};
@@ -1758,7 +1972,7 @@ function fazerBackupCompleto(){
   a.href=url;a.download=`backup-pcm-${dataLocalISO()}.json`;a.click();URL.revokeObjectURL(url);
   const m=lerBackupMeta();m.ultimoBackup=new Date().toISOString();delete m.adiarAte;delete m.dadosAlteradosEm;delete m.dadosAlteradosOrigem;salvarBackupMeta(m);
   atualizarBackupUI();
-  alert(`Backup gerado com ${dados.equipamentos.length} equipamentos, ${dados.planos.length} planos, ${dados.ordens.length} ordens, ${dados.anotacoes.length} anotações, ${dados.historico.length} registros de histórico${dados.mapa52?' e as colunas do Mapa 52 Semanas':''}.`);
+  alert(`Backup gerado com ${dados.equipamentos.length} equipamentos, ${dados.planos.length} planos, ${dados.ordens.length} ordens, a HH disponível da programação semanal, ${dados.anotacoes.length} anotações, ${dados.historico.length} registros de histórico${dados.mapa52?' e as colunas do Mapa 52 Semanas':''}.`);
 }
 function restaurarBackupCompleto(event){
   const file=event.target.files&&event.target.files[0];event.target.value='';
@@ -1792,6 +2006,16 @@ function restaurarBackupCompleto(event){
       const idsPl=new Set(planos.map(pl=>pl.id));
       planosBackup.forEach(pl=>{ const k=pl?normalizarTextoEq(pl.codigo)+'|'+normalizarTextoEq(pl.equipamento):''; if(pl&&pl.codigo&&!idsPl.has(pl.id)&&!chavesPl.has(k)){ planos.push(pl); chavesPl.add(k); idsPl.add(pl.id); } });
     }
+    if(dados.programacao&&typeof dados.programacao==='object'){
+      const cfgBackup={hhDia:{'Mecânica':'','Elétrica':'',...(dados.programacao.hhDia||{})},hhPorData:(dados.programacao.hhPorData&&typeof dados.programacao.hhPorData==='object')?dados.programacao.hhPorData:{}};
+      if(modo==='substituir'){ salvarProgramacaoConfig(cfgBackup,false); }
+      else{
+        const cfgAtual=lerProgramacaoConfig();
+        ['Mecânica','Elétrica'].forEach(eq=>{ if(!cfgAtual.hhDia[eq]&&cfgBackup.hhDia[eq])cfgAtual.hhDia[eq]=cfgBackup.hhDia[eq]; });
+        Object.entries(cfgBackup.hhPorData).forEach(([data,equipes])=>{ cfgAtual.hhPorData[data]={...(equipes||{}),...(cfgAtual.hhPorData[data]||{})}; });
+        salvarProgramacaoConfig(cfgAtual,false);
+      }
+    }
     backupSujoSuprimido=true;
     salvarEquipamentos(equip);
     salvarPlanos(planos);
@@ -1808,6 +2032,7 @@ function restaurarBackupCompleto(event){
     if(typeof renderizarEquipamentos==='function')renderizarEquipamentos();
     if(typeof renderizarPlanos==='function')renderizarPlanos();
     if(typeof renderizarOrdens==='function')renderizarOrdens();
+    if(typeof renderizarProgramacao==='function')renderizarProgramacao();
     if(typeof carregarAnotacoes==='function')carregarAnotacoes();
     if(typeof atualizarDashboard==='function')atualizarDashboard();
     alert(`Backup restaurado (${modo}): agora são ${equip.length} equipamentos, ${planos.length} planos, ${ordens.length} ordens, ${anot.length} anotações e ${hist.length} registros${dados.mapa52?', com as colunas do Mapa 52 Semanas':''}.`);

@@ -18,7 +18,7 @@
 <script src="https://unpkg.com/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link rel="stylesheet" href="style.css?v=20261217e">
+<link rel="stylesheet" href="style.css?v=20261217f">
 </head>
 <body>
 
@@ -71,6 +71,7 @@
 <a href="#" class="nav-item" data-page="equipamentos"><i class="fas fa-industry"></i><span>Equipamentos</span></a>
 <a href="#" class="nav-item" data-page="planos"><i class="fas fa-calendar-check"></i><span>Planos de Manutenção</span></a>
 <a href="#" class="nav-item" data-page="ordens"><i class="fas fa-clipboard-list"></i><span>Ordens de Manutenção</span></a>
+<a href="#" class="nav-item" data-page="programacao"><i class="fas fa-calendar-week"></i><span>Programação Semanal</span></a>
 <a href="#" class="nav-item" data-page="mapa52"><i class="fas fa-calendar-alt"></i><span>Mapa 52 Semanas</span></a>
 <a href="#" class="nav-item" data-page="metricas">
 <i class="fas fa-calculator"></i>
@@ -2679,6 +2680,41 @@ Desenvolvido por Davidson.
   <div id="om-form-area"></div>
 </div>
 
+<div id="page-programacao" class="page">
+  <div class="om-header">
+    <div><span class="om-kicker">SEMANA ORGANIZADA</span><h2>Programação Semanal</h2><p>Ordens da semana por dia e equipe (segunda a domingo): preventivas dos planos e corretivas abertas entram sozinhas pela data prevista.</p></div>
+    <div class="om-actions"><button class="btn btn-outline-light" onclick="exportarProgramacaoCSV()"><i class="fas fa-file-csv"></i> Exportar CSV</button><button class="btn btn-outline-light" onclick="imprimirProgramacao()"><i class="fas fa-print"></i> Imprimir / PDF</button></div>
+  </div>
+  <div class="om-stats pg-stats">
+    <div class="om-stat"><span>Ordens da semana</span><strong id="pg-total">0</strong></div>
+    <div class="om-stat"><span>HH programada</span><strong id="pg-hh-prog">0 min</strong></div>
+    <div class="om-stat"><span>HH disponível</span><strong id="pg-hh-disp">não informada</strong></div>
+    <div class="om-stat"><span>Ocupação da semana</span><strong id="pg-ocupacao">—</strong></div>
+    <div class="om-stat"><span>Vencidas / sem data</span><strong id="pg-vencidas">0</strong></div>
+  </div>
+  <div class="form-section">
+    <div class="pg-controles">
+      <div class="pg-semana-nav">
+        <button class="btn btn-outline-light btn-sm" onclick="progMudarSemana(-1)"><i class="fas fa-chevron-left"></i> Semana anterior</button>
+        <button class="btn btn-primary btn-sm" onclick="progMudarSemana(0)">Esta semana</button>
+        <button class="btn btn-outline-light btn-sm" onclick="progMudarSemana(1)">Próxima semana <i class="fas fa-chevron-right"></i></button>
+        <strong id="pg-semana-label"></strong>
+      </div>
+      <div class="pg-filtros">
+        <select id="pg-filtro-equipe" class="form-control" onchange="renderizarProgramacao()"><option value="">Todas as equipes</option><option>Mecânica</option><option>Elétrica</option><option>Sem equipe</option></select>
+        <select id="pg-filtro-tipo" class="form-control" onchange="renderizarProgramacao()"><option value="">Todos os tipos</option><option>Preventiva</option><option>Corretiva</option></select>
+      </div>
+      <div class="pg-hh-base">
+        <label>HH disponível por dia — <span class="pl-equipe Mecânica">Mecânica</span> <input id="pg-hh-dia-mecanica" type="number" min="0" step="0.5" class="form-control pg-hh-input" placeholder="Ex.: 16" onchange="progSalvarHHDia('Mecânica',this.value)"></label>
+        <label><span class="pl-equipe Elétrica">Elétrica</span> <input id="pg-hh-dia-eletrica" type="number" min="0" step="0.5" class="form-control pg-hh-input" placeholder="Ex.: 8" onchange="progSalvarHHDia('Elétrica',this.value)"></label>
+        <small class="text-muted">Vale para todos os dias; num dia específico, ajuste direto no cartão do dia.</small>
+      </div>
+    </div>
+    <div id="pg-faixa" class="pg-faixa"></div>
+    <div id="pg-grade" class="pg-grade"></div>
+  </div>
+</div>
+
 <div id="page-config" class="page">
 <div class="config-card">
 <h3><i class="fas fa-user-circle"></i> Usuário Atual</h3>
@@ -2699,7 +2735,7 @@ Desenvolvido por Davidson.
 <button onclick="fazerBackupCompleto()" class="btn btn-success w-100">Fazer backup agora</button>
 <button onclick="document.getElementById('backup-arquivo').click()" class="btn btn-secondary w-100 mt-2">Restaurar backup</button>
 <input type="file" id="backup-arquivo" accept=".json,application/json" class="d-none" onchange="restaurarBackupCompleto(event)">
-<p class="text-muted mt-2"><small>O backup inclui equipamentos, planos de manutenção, ordens de manutenção, anotações, histórico de indicadores e as colunas do Mapa 52 Semanas deste usuário.</small></p>
+<p class="text-muted mt-2"><small>O backup inclui equipamentos, planos de manutenção, ordens de manutenção, a HH disponível da Programação Semanal, anotações, histórico de indicadores e as colunas do Mapa 52 Semanas deste usuário.</small></p>
 <button onclick="exportarHistorico()" class="btn btn-primary w-100">Exportar todos os dados</button>
 <button onclick="atualizarInformacoes()" class="btn btn-danger w-100 mt-2">Limpar todo o histórico</button>
 <hr>
@@ -2712,7 +2748,7 @@ Desenvolvido por Davidson.
 </main>
 </div>
 
-<script src="script.js?v=20261217e"></script>
-<script src="pwa.js?v=20261217e"></script>
+<script src="script.js?v=20261217f"></script>
+<script src="pwa.js?v=20261217f"></script>
 </body>
 </html>
