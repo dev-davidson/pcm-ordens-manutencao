@@ -306,6 +306,7 @@ if (pageId === 'dashboard') atualizarDashboard();
 if (pageId === 'historico') exibirHistorico();
 if (pageId === 'anotacoes') carregarAnotacoes();
 if (pageId === 'ordens') renderizarOrdens();
+if (pageId === 'equipamentos') renderizarEquipamentos();
 }
 
 function formatarHorasMinutos(minutos) {
@@ -977,6 +978,200 @@ document.body.appendChild(modal);
 }
 
 
+// ==================== EQUIPAMENTOS (CADASTRO DE ATIVOS) ====================
+function chaveEquipamentos(){ return `pcm_equipamentos_${usuarioAtual}`; }
+function lerEquipamentos(){ return lerListaLocalStorage(chaveEquipamentos()); }
+function salvarEquipamentos(lista){ return salvarLocalStorage(chaveEquipamentos(), lista); }
+function normalizarTextoEq(v){ return String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase(); }
+function ordensDoEquipamento(eq){
+  const tag = normalizarTextoEq(eq && eq.tag);
+  if(!tag) return [];
+  return lerOrdens().filter(o => normalizarTextoEq(o.equipamento).includes(tag));
+}
+function criticidadeValidaEq(v){
+  const n = normalizarTextoEq(v);
+  if(n.startsWith('alt') || n === 'a' || n === '1') return 'Alta';
+  if(n.startsWith('baix') || n === 'b' || n === '3') return 'Baixa';
+  return 'Média';
+}
+function renderizarEquipamentos(){
+  const lista = lerEquipamentos();
+  const busca = normalizarTextoEq(document.getElementById('eq-busca')?.value || '');
+  const areaSel = document.getElementById('eq-filtro-area');
+  const areaFiltro = areaSel?.value || '';
+  const critFiltro = document.getElementById('eq-filtro-criticidade')?.value || '';
+  // Áreas disponíveis no filtro, preservando a seleção atual
+  if(areaSel){
+    const areas = [...new Set(lista.map(e => String(e.area || '').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+    areaSel.innerHTML = '<option value="">Todas as áreas</option>' + areas.map(a=>`<option ${a===areaFiltro?'selected':''}>${escapeHtml(a)}</option>`).join('');
+  }
+  const ordensPorEq = new Map(lista.map(e => [e.id, ordensDoEquipamento(e).length]));
+  const setTxt = (id,v)=>{ const el=document.getElementById(id); if(el) el.textContent=v; };
+  setTxt('eq-total', lista.length);
+  setTxt('eq-total-alta', lista.filter(e=>e.criticidade==='Alta').length);
+  setTxt('eq-total-areas', new Set(lista.map(e=>normalizarTextoEq(e.area)).filter(Boolean)).size);
+  setTxt('eq-total-com-ordens', lista.filter(e=>(ordensPorEq.get(e.id)||0)>0).length);
+  const filtrados = lista
+    .filter(e => (!areaFiltro || String(e.area||'').trim()===areaFiltro)
+      && (!critFiltro || e.criticidade===critFiltro)
+      && (!busca || [e.tag,e.nome,e.area,e.fabricanteModelo,e.observacoes].some(x=>normalizarTextoEq(x).includes(busca))))
+    .sort((a,b)=>String(a.tag||'').localeCompare(String(b.tag||''),'pt-BR',{numeric:true}));
+  const tbody = document.getElementById('eq-tabela');
+  if(!tbody) return;
+  if(!filtrados.length){
+    tbody.innerHTML = `<tr><td colspan="6" class="om-empty">${lista.length ? 'Nenhum equipamento encontrado para os filtros selecionados.' : 'Nenhum equipamento cadastrado. Clique em “Novo equipamento” ou importe a lista da planta.'}</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = filtrados.map(e=>`<tr>
+    <td><span class="eq-tag">${escapeHtml(e.tag)}</span></td>
+    <td>${escapeHtml(e.nome || '—')}${e.fabricanteModelo?`<br><small class="text-muted">${escapeHtml(e.fabricanteModelo)}${e.ano?' · '+escapeHtml(e.ano):''}</small>`:''}</td>
+    <td>${escapeHtml(e.area || '—')}</td>
+    <td><span class="eq-criticidade ${escapeHtml(e.criticidade || 'Média')}">${escapeHtml(e.criticidade || 'Média')}</span></td>
+    <td>${ordensPorEq.get(e.id) || 0}</td>
+    <td><button class="om-icon-btn" title="Histórico de ordens" onclick="abrirEquipamento('${e.id}')"><i class="fas fa-history"></i></button><button class="om-icon-btn" title="Editar" onclick="novoEquipamento('${e.id}')"><i class="fas fa-edit"></i></button><button class="om-icon-btn" title="Excluir" onclick="excluirEquipamento('${e.id}')"><i class="fas fa-trash"></i></button></td>
+  </tr>`).join('');
+}
+function novoEquipamento(id=null){
+  const area = document.getElementById('eq-form-area');
+  const atual = id ? lerEquipamentos().find(e=>e.id===id) : null;
+  const v = (k)=>escapeHtml(atual?.[k] ?? '');
+  area.innerHTML = `<section class="om-form" id="eq-editor"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><h3><i class="fas fa-industry"></i> ${atual?'Editar equipamento':'Novo equipamento'}</h3><button class="btn btn-sm btn-outline-light" onclick="fecharFormEquipamento()">Fechar</button></div>
+  <form id="form-eq" onsubmit="salvarEquipamento(event, ${atual?`'${atual.id}'`:'null'})"><div class="om-form-grid">
+  <div><label>Tag / Código *</label><input class="form-control" name="tag" value="${v('tag')}" required maxlength="60" placeholder="Ex.: PR-01"></div>
+  <div class="om-span-2"><label>Nome / Descrição</label><input class="form-control" name="nome" value="${v('nome')}" maxlength="160" placeholder="Ex.: Prensa Hidráulica 100t"></div>
+  <div><label>Área / Local</label><input class="form-control" name="area" value="${v('area')}" maxlength="100" placeholder="Ex.: Prensas"></div>
+  <div><label>Criticidade</label><select class="form-control" name="criticidade">${['Alta','Média','Baixa'].map(x=>`<option ${((atual?.criticidade||'Média')===x)?'selected':''}>${x}</option>`).join('')}</select></div>
+  <div><label>Fabricante / Modelo</label><input class="form-control" name="fabricanteModelo" value="${v('fabricanteModelo')}" maxlength="120" placeholder="Opcional"></div>
+  <div><label>Ano</label><input class="form-control" name="ano" type="number" min="1900" max="2100" step="1" value="${v('ano')}" placeholder="Opcional"></div>
+  <div class="om-span-2"><label>Observações</label><textarea class="form-control" name="observacoes" maxlength="1500" placeholder="Dados técnicos, particularidades, acesso...">${v('observacoes')}</textarea></div>
+  </div><div class="om-actions"><button class="btn btn-primary" type="submit"><i class="fas fa-save"></i> Salvar equipamento</button><button class="btn btn-outline-light" type="button" onclick="fecharFormEquipamento()">Cancelar</button></div></form></section>`;
+  area.scrollIntoView({behavior:'smooth',block:'start'});
+  area.querySelector('input[name="tag"]')?.focus();
+}
+function salvarEquipamento(event,id){
+  event.preventDefault();
+  const dados = Object.fromEntries(new FormData(event.target).entries());
+  dados.tag = String(dados.tag || '').trim();
+  if(!dados.tag){ alert('Informe a tag/código do equipamento.'); return; }
+  ['nome','area','fabricanteModelo','observacoes'].forEach(k=>{ dados[k]=String(dados[k]||'').trim(); });
+  dados.criticidade = criticidadeValidaEq(dados.criticidade);
+  dados.ano = dados.ano ? Number(dados.ano) : '';
+  if(dados.ano !== '' && (!Number.isInteger(dados.ano) || dados.ano < 1900 || dados.ano > 2100)){ alert('Confira o ano do equipamento.'); return; }
+  const lista = lerEquipamentos();
+  const tagNorm = normalizarTextoEq(dados.tag);
+  const duplicado = lista.find(e => normalizarTextoEq(e.tag)===tagNorm && e.id!==id);
+  if(duplicado){ alert(`Já existe um equipamento com a tag “${duplicado.tag}”. A tag precisa ser única.`); return; }
+  const agora = new Date().toISOString();
+  if(id){
+    const i = lista.findIndex(e=>e.id===id);
+    if(i<0){ alert('Equipamento não encontrado.'); return; }
+    lista[i] = {...lista[i], ...dados, atualizadaEm:agora};
+  } else {
+    lista.unshift({id:`eq_${Date.now()}_${Math.random().toString(36).slice(2,8)}`, ...dados, criadaEm:agora, atualizadaEm:agora});
+  }
+  if(salvarEquipamentos(lista)){ fecharFormEquipamento(); renderizarEquipamentos(); alert(id?'Equipamento atualizado com sucesso.':'Equipamento cadastrado com sucesso.'); }
+}
+function fecharFormEquipamento(){ document.getElementById('eq-form-area').innerHTML=''; }
+function excluirEquipamento(id){
+  const eq = lerEquipamentos().find(e=>e.id===id);
+  if(!eq) return;
+  const nOrdens = ordensDoEquipamento(eq).length;
+  const aviso = nOrdens ? `\n\nEle tem ${nOrdens} ordem(ns) no histórico — as ordens NÃO serão excluídas, só o cadastro.` : '';
+  if(!confirm(`Excluir o equipamento ${eq.tag}${eq.nome?' — '+eq.nome:''}?${aviso}`)) return;
+  if(salvarEquipamentos(lerEquipamentos().filter(e=>e.id!==id))){
+    document.getElementById('eq-detalhe-area').innerHTML='';
+    renderizarEquipamentos();
+  }
+}
+function abrirEquipamento(id){
+  const eq = lerEquipamentos().find(e=>e.id===id);
+  if(!eq) return;
+  const ordens = ordensDoEquipamento(eq)
+    .slice()
+    .sort((a,b)=>String(b.dataAbertura||'').localeCompare(String(a.dataAbertura||'')));
+  const area = document.getElementById('eq-detalhe-area');
+  const linhas = ordens.length ? ordens.map(o=>`<tr>
+      <td><strong>${escapeHtml(o.numero||'—')}</strong><br><small class="text-muted">${escapeHtml(o.dataAbertura||'')}</small></td>
+      <td>${escapeHtml(o.descricao||'—')}<br><small class="text-muted">${escapeHtml(o.equipamento||'')}</small></td>
+      <td>${escapeHtml(o.tipo||'—')}</td>
+      <td><span class="om-status" data-status="${escapeHtml(o.status||'')}">${escapeHtml(o.status||'—')}</span></td>
+      <td>${escapeHtml(o.dataPrevista||'—')}</td>
+    </tr>`).join('')
+    : '<tr><td colspan="5" class="om-empty">Nenhuma ordem de manutenção com esta tag no campo equipamento.</td></tr>';
+  area.innerHTML = `<section class="eq-detalhe" id="eq-detalhe">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <h3><i class="fas fa-industry"></i> ${escapeHtml(eq.tag)}${eq.nome?' — '+escapeHtml(eq.nome):''}</h3>
+      <span><button class="btn btn-sm btn-outline-light" onclick="novoEquipamento('${eq.id}')"><i class="fas fa-edit"></i> Editar</button>
+      <button class="btn btn-sm btn-outline-light" onclick="document.getElementById('eq-detalhe-area').innerHTML=''">Fechar</button></span>
+    </div>
+    <p class="text-muted mb-2">Área/local: <strong>${escapeHtml(eq.area||'—')}</strong> · Criticidade: <span class="eq-criticidade ${escapeHtml(eq.criticidade||'Média')}">${escapeHtml(eq.criticidade||'Média')}</span>${eq.fabricanteModelo?' · Fabricante/modelo: <strong>'+escapeHtml(eq.fabricanteModelo)+'</strong>':''}${eq.ano?' · Ano: <strong>'+escapeHtml(eq.ano)+'</strong>':''}</p>
+    ${eq.observacoes?`<p class="mb-3">${escapeHtml(eq.observacoes)}</p>`:''}
+    <h4 class="mb-2">Histórico de ordens (${ordens.length})</h4>
+    <div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Ordem</th><th>Descrição</th><th>Tipo</th><th>Status</th><th>Data prevista</th></tr></thead><tbody>${linhas}</tbody></table></div>
+  </section>`;
+  area.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function abrirImportarEquipamentos(){
+  const area = document.getElementById('eq-form-area');
+  area.innerHTML = `<section class="om-form eq-importar" id="eq-importar"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><h3><i class="fas fa-file-import"></i> Importar equipamentos</h3><button class="btn btn-sm btn-outline-light" onclick="fecharFormEquipamento()">Fechar</button></div>
+  <p class="text-muted">Cole uma linha por equipamento, no formato <strong>tag;nome;área;criticidade</strong> (aceita também tabulação, como ao colar do Excel, e colunas extras <strong>;fabricante/modelo;ano;observações</strong>). Tag que já existe é atualizada; linha sem tag é ignorada.</p>
+  <textarea id="eq-importar-texto" class="form-control" rows="9" placeholder="PR-01;Prensa Hidráulica 100t;Prensas;Alta&#10;CM-02;Compressor de ar;Utilidades;Média&#10;BT-03;Bomba de transferência;Utilidades;Baixa"></textarea>
+  <div class="om-actions mt-2"><button class="btn btn-primary" onclick="importarEquipamentos()"><i class="fas fa-file-import"></i> Importar agora</button><button class="btn btn-outline-light" onclick="fecharFormEquipamento()">Cancelar</button></div></section>`;
+  area.scrollIntoView({behavior:'smooth',block:'start'});
+  document.getElementById('eq-importar-texto')?.focus();
+}
+function importarEquipamentos(){
+  const texto = document.getElementById('eq-importar-texto')?.value || '';
+  const linhas = texto.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  if(!linhas.length){ alert('Cole a lista de equipamentos primeiro.'); return; }
+  const lista = lerEquipamentos();
+  const porTag = new Map(lista.map(e=>[normalizarTextoEq(e.tag), e]));
+  let novos=0, atualizados=0, ignorados=0;
+  const agora = new Date().toISOString();
+  linhas.forEach((linha,idx)=>{
+    const sep = linha.includes('\t') ? '\t' : (linha.includes(';') ? ';' : ',');
+    const cols = linha.split(sep).map(c=>c.trim().replace(/^"|"$/g,''));
+    const tag = cols[0] || '';
+    if(!tag){ ignorados++; return; }
+    if(idx===0 && ['tag','codigo','código','equipamento'].includes(normalizarTextoEq(tag)) && normalizarTextoEq(cols[1]||'').includes('nome')) return; // cabeçalho
+    const dados = {
+      tag,
+      nome: cols[1] || '',
+      area: cols[2] || '',
+      criticidade: criticidadeValidaEq(cols[3] || 'Média'),
+      fabricanteModelo: cols[4] || '',
+      ano: cols[5] && Number.isFinite(Number(cols[5])) ? Number(cols[5]) : '',
+      observacoes: cols.slice(6).join('; ') || ''
+    };
+    const existente = porTag.get(normalizarTextoEq(tag));
+    if(existente){
+      Object.assign(existente, dados, {atualizadaEm:agora});
+      atualizados++;
+    } else {
+      const novo = {id:`eq_${Date.now()}_${Math.random().toString(36).slice(2,8)}_${novos}`, ...dados, criadaEm:agora, atualizadaEm:agora};
+      lista.unshift(novo);
+      porTag.set(normalizarTextoEq(tag), novo);
+      novos++;
+    }
+  });
+  if(salvarEquipamentos(lista)){
+    fecharFormEquipamento();
+    renderizarEquipamentos();
+    alert(`Importação concluída: ${novos} equipamento(s) novo(s), ${atualizados} atualizado(s)${ignorados?`, ${ignorados} linha(s) ignorada(s) sem tag`:''}.`);
+  }
+}
+function exportarEquipamentosCSV(){
+  const lista = lerEquipamentos().slice().sort((a,b)=>String(a.tag||'').localeCompare(String(b.tag||''),'pt-BR',{numeric:true}));
+  if(!lista.length){ alert('Não existem equipamentos para exportar.'); return; }
+  const cols = ['tag','nome','area','criticidade','fabricanteModelo','ano','observacoes'];
+  const csv = '\uFEFF' + [cols.join(';'), ...lista.map(e=>cols.map(k=>'"'+String(e[k] ?? '').replace(/"/g,'""')+'"').join(';'))].join('\r\n');
+  const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'Equipamentos_PCM.csv'; a.click();
+  URL.revokeObjectURL(url);
+}
+
 // ==================== ORDENS DE MANUTENÇÃO ====================
 function chaveOrdens(){ return `pcm_ordens_${usuarioAtual}`; }
 function lerOrdens(){ return lerListaLocalStorage(chaveOrdens()); }
@@ -1212,6 +1407,7 @@ function salvarBackupMeta(m){localStorage.setItem(chaveBackupMeta(),JSON.stringi
 function fazerBackupCompleto(){
   if(!usuarioAtual){alert('Entre no sistema para fazer backup.');return;}
   const dados={app:'pcm-4.0-dashboard',versao:1,usuario:usuarioAtual,geradoEm:new Date().toISOString(),
+    equipamentos:lerEquipamentos(),
     ordens:lerOrdens(),
     anotacoes:lerListaLocalStorage(`pcm_anotacoes_${usuarioAtual}`),
     historico:lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`),
@@ -1221,7 +1417,7 @@ function fazerBackupCompleto(){
   a.href=url;a.download=`backup-pcm-${dataLocalISO()}.json`;a.click();URL.revokeObjectURL(url);
   const m=lerBackupMeta();m.ultimoBackup=new Date().toISOString();delete m.adiarAte;salvarBackupMeta(m);
   atualizarBackupUI();
-  alert(`Backup gerado com ${dados.ordens.length} ordens, ${dados.anotacoes.length} anotações, ${dados.historico.length} registros de histórico${dados.mapa52?' e as colunas do Mapa 52 Semanas':''}.`);
+  alert(`Backup gerado com ${dados.equipamentos.length} equipamentos, ${dados.ordens.length} ordens, ${dados.anotacoes.length} anotações, ${dados.historico.length} registros de histórico${dados.mapa52?' e as colunas do Mapa 52 Semanas':''}.`);
 }
 function restaurarBackupCompleto(event){
   const file=event.target.files&&event.target.files[0];event.target.value='';
@@ -1235,8 +1431,18 @@ function restaurarBackupCompleto(event){
     if(!juntar){ if(confirm('Substituir TODOS os dados atuais pelos do backup?')) modo='substituir'; else return; }
     const mesclar=(atuais,novos)=>{const ids=new Set(atuais.map(x=>x.id));return [...atuais,...novos.filter(x=>!ids.has(x.id))];};
     const ordens=modo==='substituir'?dados.ordens:mesclar(lerOrdens(),dados.ordens);
+    const equipBackup=Array.isArray(dados.equipamentos)?dados.equipamentos:[];
+    let equip;
+    if(modo==='substituir'){ equip=equipBackup; }
+    else{
+      equip=lerEquipamentos();
+      const tagsEq=new Set(equip.map(e=>normalizarTextoEq(e.tag)));
+      const idsEq=new Set(equip.map(e=>e.id));
+      equipBackup.forEach(e=>{ if(e&&e.tag&&!idsEq.has(e.id)&&!tagsEq.has(normalizarTextoEq(e.tag))){ equip.push(e); tagsEq.add(normalizarTextoEq(e.tag)); idsEq.add(e.id); } });
+    }
     const anot=modo==='substituir'?(dados.anotacoes||[]):mesclar(lerListaLocalStorage(`pcm_anotacoes_${usuarioAtual}`),dados.anotacoes||[]);
     const hist=modo==='substituir'?(dados.historico||[]):mesclar(lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`),dados.historico||[]);
+    salvarEquipamentos(equip);
     salvarOrdens(ordens);
     salvarLocalStorage(`pcm_anotacoes_${usuarioAtual}`,anot);
     salvarLocalStorage(`historicoMetricas_${usuarioAtual}`,hist);
@@ -1246,10 +1452,11 @@ function restaurarBackupCompleto(event){
       if(dados.mapa52.ano)document.getElementById('mapa52-ano').value=dados.mapa52.ano;
       if(typeof mapa52AtualizarContagens==='function')mapa52AtualizarContagens();
     }
+    if(typeof renderizarEquipamentos==='function')renderizarEquipamentos();
     if(typeof renderizarOrdens==='function')renderizarOrdens();
     if(typeof carregarAnotacoes==='function')carregarAnotacoes();
     if(typeof atualizarDashboard==='function')atualizarDashboard();
-    alert(`Backup restaurado (${modo}): agora são ${ordens.length} ordens, ${anot.length} anotações e ${hist.length} registros${dados.mapa52?', com as colunas do Mapa 52 Semanas':''}.`);
+    alert(`Backup restaurado (${modo}): agora são ${equip.length} equipamentos, ${ordens.length} ordens, ${anot.length} anotações e ${hist.length} registros${dados.mapa52?', com as colunas do Mapa 52 Semanas':''}.`);
   };
   reader.readAsText(file);
 }
