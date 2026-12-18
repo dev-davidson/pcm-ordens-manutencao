@@ -1575,13 +1575,34 @@ function novaPeca(id=null){
   area.scrollIntoView({behavior:'smooth',block:'start'});
   area.querySelector('input[name="codigo"]')?.focus();
 }
-function registrarMovEstoque(peca,tipo,quantidade,motivo,om){
+function registrarMovEstoque(peca,tipo,quantidade,motivo,om,extra){
   const movs=lerMovEstoque();
-  movs.unshift({id:`mov_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,
+  const mov={id:`mov_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,
     pecaId:peca.id,codigo:peca.codigo,tipo,quantidade:numEstoque(quantidade),
     motivo:String(motivo||'').trim(),om:String(om||'').trim(),
-    data:dataLocalISO(),criadaEm:new Date().toISOString()});
-  return salvarMovEstoque(movs);
+    data:dataLocalISO(),criadaEm:new Date().toISOString(),...(extra||{})};
+  movs.unshift(mov);
+  return salvarMovEstoque(movs)?mov:null;
+}
+// Efeito de uma movimentacao no estoque (positivo entra, negativo sai).
+function efeitoMovEstoque(m){
+  const q=numEstoque(m?.quantidade);
+  if(m?.tipo==='entrada')return q;
+  if(m?.tipo==='saida')return -q;
+  if(m?.tipo==='ajuste'||m?.tipo==='estorno')return q;
+  return 0;
+}
+// Quanto desta peca ja saiu para esta OM (saidas ligadas a OM, liquidas de
+// estornos). E a trava contra baixa duplicada: vale para baixa automatica
+// na conclusao E para saida manual ligada a mesma OM.
+function qtdJaBaixadaOM(numeroOM,peca){
+  const om=normalizarTextoEq(numeroOM); if(!om||!peca)return 0;
+  // Movimentacao estornada e a linha de estorno nao contam: vale o que
+  // realmente ficou baixado para a OM.
+  return lerMovEstoque()
+    .filter(m=>normalizarTextoEq(m.om)===om&&!m.estornadaEm&&m.tipo!=='estorno'
+      &&(m.pecaId===peca.id||normalizarTextoEq(m.codigo)===normalizarTextoEq(peca.codigo)))
+    .reduce((soma,m)=>soma-efeitoMovEstoque(m),0);
 }
 function salvarPeca(event,id){
   event.preventDefault();
@@ -1651,16 +1672,24 @@ function abrirMovimentacaoPeca(id){
 }
 function salvarMovimentacaoPeca(event,id){
   event.preventDefault();
+  if(event.target.dataset.enviando)return; // clique duplo nao registra 2x
+  event.target.dataset.enviando='1';
+  const liberar=()=>{delete event.target.dataset.enviando;};
   const dados=Object.fromEntries(new FormData(event.target).entries());
   const qtd=numEstoque(dados.quantidade);
-  if(!(qtd>0)){alert('Informe uma quantidade maior que zero.');return;}
+  if(!(qtd>0)){liberar();alert('Informe uma quantidade maior que zero.');return;}
   const lista=lerSobressalentes();
   const i=lista.findIndex(p=>p.id===id);
-  if(i<0){alert('Peça não encontrada.');return;}
+  if(i<0){liberar();alert('Peça não encontrada.');return;}
   const peca=lista[i];
   const atual=numEstoque(peca.estoque);
+  // Saida ligada a uma OM que ja baixou esta peca: avisa antes de duplicar.
+  if(dados.tipo==='saida'&&String(dados.om||'').trim()){
+    const jaBaixado=qtdJaBaixadaOM(dados.om,peca);
+    if(jaBaixado>0&&!confirm(`Atenção: ${peca.codigo} já teve baixa de ${fmtQtdEstoque(jaBaixado)} ${peca.unidade||'un'} para a ${String(dados.om).trim()}.\n\nRegistrar outra saída de ${fmtQtdEstoque(qtd)} ${peca.unidade||'un'} mesmo assim? Se foi engano, cancele e confira o histórico da peça (dá para estornar a saída duplicada).`)){liberar();return;}
+  }
   if(dados.tipo==='saida'&&qtd>atual){
-    if(!confirm(`Saída de ${fmtQtdEstoque(qtd)} ${peca.unidade||'un'}, mas o estoque é ${fmtQtdEstoque(atual)}. Baixar até zerar mesmo assim?`))return;
+    if(!confirm(`Saída de ${fmtQtdEstoque(qtd)} ${peca.unidade||'un'}, mas o estoque é ${fmtQtdEstoque(atual)}. Baixar até zerar mesmo assim?`)){liberar();return;}
   }
   const novo=dados.tipo==='entrada'?atual+qtd:Math.max(0,atual-qtd);
   lista[i]={...peca,estoque:novo,atualizadaEm:new Date().toISOString()};
@@ -1675,15 +1704,16 @@ function abrirHistoricoPeca(id){
   const peca=lerSobressalentes().find(p=>p.id===id);
   if(!peca) return;
   const movs=lerMovEstoque().filter(m=>m.pecaId===id||normalizarTextoEq(m.codigo)===normalizarTextoEq(peca.codigo));
-  const rotulo={entrada:'Entrada',saida:'Saída',ajuste:'Ajuste'};
+  const rotulo={entrada:'Entrada',saida:'Saída',ajuste:'Ajuste',estorno:'Estorno'};
   const linhas=movs.length?movs.map(m=>`<tr>
       <td>${escapeHtml(dataBRPlano(m.data))}</td>
       <td><span class="sb-mov ${escapeHtml(m.tipo)}">${escapeHtml(rotulo[m.tipo]||m.tipo)}</span></td>
-      <td>${m.tipo==='saida'?'−':m.tipo==='ajuste'&&numEstoque(m.quantidade)<0?'':'+'}${escapeHtml(fmtQtdEstoque(m.quantidade))} ${escapeHtml(peca.unidade||'un')}</td>
+      <td>${m.tipo==='saida'?'−':(m.tipo==='ajuste'||m.tipo==='estorno')&&numEstoque(m.quantidade)<0?'':'+'}${escapeHtml(fmtQtdEstoque(m.quantidade))} ${escapeHtml(peca.unidade||'un')}</td>
       <td>${escapeHtml(m.om||'—')}</td>
-      <td>${escapeHtml(m.motivo||'—')}</td>
+      <td>${escapeHtml(m.motivo||'—')}${m.estornadaEm?'<br><small class="sb-estornada">estornada</small>':''}</td>
+      <td>${m.tipo==='estorno'||m.estornadaEm?'—':`<button class="om-icon-btn" title="Estornar esta movimentação (devolve o estoque)" onclick="estornarMovEstoque('${m.id}')"><i class="fas fa-undo"></i></button>`}</td>
     </tr>`).join('')
-    : '<tr><td colspan="5" class="om-empty">Nenhuma movimentação registrada para esta peça.</td></tr>';
+    : '<tr><td colspan="6" class="om-empty">Nenhuma movimentação registrada para esta peça.</td></tr>';
   const area=document.getElementById('sb-detalhe-area');
   area.innerHTML=`<section class="eq-detalhe" id="sb-detalhe">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -1694,9 +1724,60 @@ function abrirHistoricoPeca(id){
     <p class="text-muted mb-2">Estoque: <strong>${escapeHtml(fmtQtdEstoque(peca.estoque))} ${escapeHtml(peca.unidade||'un')}</strong> · mínimo ${escapeHtml(fmtQtdEstoque(peca.minimo))} · local: <strong>${escapeHtml(peca.local||'—')}</strong>${peca.equipamentos?' · equipamentos: <strong>'+escapeHtml(peca.equipamentos)+'</strong>':''}</p>
     ${peca.observacoes?`<p class="mb-3">${escapeHtml(peca.observacoes)}</p>`:''}
     <h4 class="mb-2">Histórico de movimentações (${movs.length})</h4>
-    <div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Data</th><th>Tipo</th><th>Quantidade</th><th>OM</th><th>Motivo</th></tr></thead><tbody>${linhas}</tbody></table></div>
+    <div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Data</th><th>Tipo</th><th>Quantidade</th><th>OM</th><th>Motivo</th><th>Ações</th></tr></thead><tbody>${linhas}</tbody></table></div>
   </section>`;
   area.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+// Estorno: desfaz uma movimentacao errada devolvendo o estoque, sem apagar
+// o historico. A movimentacao original fica marcada como estornada e entra
+// uma linha de estorno. E assim que se corrige uma saida duplicada.
+function estornarMovEstoque(movId){
+  const movs=lerMovEstoque();
+  const mov=movs.find(m=>m.id===movId);
+  if(!mov)return;
+  if(mov.tipo==='estorno'){alert('Um estorno não pode ser estornado.');return;}
+  if(mov.estornadaEm){alert('Esta movimentação já foi estornada.');return;}
+  const lista=lerSobressalentes();
+  const i=lista.findIndex(p=>p.id===mov.pecaId||normalizarTextoEq(p.codigo)===normalizarTextoEq(mov.codigo));
+  if(i<0){alert('Peça não encontrada.');return;}
+  const peca=lista[i];
+  const efeito=efeitoMovEstoque(mov); // o que a mov fez no estoque
+  let devolve=-efeito;                 // estorno faz o contrario
+  // Saida que baixou ate zerar (estoque nao fica negativo): a parte que
+  // passou do estoque nao existiu, entao o estorno devolve so o que saiu
+  // de verdade. Ex.: entrada 3, duas saidas de 2, estoque 0 -> estornar
+  // uma devolve 1 e o estoque volta a 1, que e o correto.
+  const liquidoHistorico=movs.filter(m=>m.pecaId===peca.id||normalizarTextoEq(m.codigo)===normalizarTextoEq(peca.codigo))
+    .reduce((soma,m)=>soma+efeitoMovEstoque(m),0);
+  if(devolve>0&&liquidoHistorico<0)devolve=Math.max(0,devolve+liquidoHistorico);
+  const atual=numEstoque(peca.estoque);
+  const novo=Math.max(0,atual+devolve);
+  const rot={entrada:'entrada',saida:'saída',ajuste:'ajuste'}[mov.tipo]||mov.tipo;
+  if(!confirm(`Estornar esta ${rot} de ${fmtQtdEstoque(Math.abs(numEstoque(mov.quantidade)))} ${peca.unidade||'un'} de ${peca.codigo}${mov.om?' ligada à '+mov.om:''}?\n\nO estoque volta de ${fmtQtdEstoque(atual)} para ${fmtQtdEstoque(novo)} ${peca.unidade||'un'}. A movimentação original continua no histórico, marcada como estornada.`))return;
+  lista[i]={...peca,estoque:novo,atualizadaEm:new Date().toISOString()};
+  if(!salvarSobressalentes(lista))return;
+  const agora=new Date().toISOString();
+  const movs2=lerMovEstoque();
+  const j=movs2.findIndex(m=>m.id===movId);
+  if(j>=0)movs2[j]={...movs2[j],estornadaEm:agora};
+  salvarMovEstoque(movs2);
+  registrarMovEstoque(lista[i],'estorno',devolve,`Estorno da ${rot} de ${fmtQtdEstoque(Math.abs(numEstoque(mov.quantidade)))} ${peca.unidade||'un'}${mov.motivo?' — '+mov.motivo:''}`,mov.om,{estornoDe:mov.id});
+  // Se a ordem tinha a peca marcada como baixada, desconta o estorno.
+  if(mov.om){
+    const ordens=lerOrdens();
+    const k=ordens.findIndex(o=>normalizarTextoEq(o.numero)===normalizarTextoEq(mov.om));
+    if(k>=0&&Array.isArray(ordens[k].pecasBaixadas)){
+      ordens[k]={...ordens[k],pecasBaixadas:ordens[k].pecasBaixadas.map(b=>
+        (b.pecaId===peca.id||normalizarTextoEq(b.codigo)===normalizarTextoEq(peca.codigo))
+          ?{...b,quantidade:Math.max(0,numEstoque(b.quantidade)-Math.abs(efeito)),estornoEm:agora}:b),
+        atualizadaEm:agora};
+      salvarOrdens(ordens);
+    }
+  }
+  renderizarSobressalentes();
+  abrirHistoricoPeca(peca.id);
+  alert(`Estorno registrado: ${peca.codigo} agora tem ${fmtQtdEstoque(novo)} ${peca.unidade||'un'}.`);
 }
 function abrirImportarPecas(){
   const area=document.getElementById('sb-form-area');
@@ -1815,36 +1896,67 @@ function textoMateriaisDoPlano(plano){
   }).join('\n');
 }
 // Ao concluir a ordem, pergunta e dá baixa nas peças listadas em Materiais
-// no formato código;quantidade. Uma vez só por ordem: quem recusar faz a
-// baixa manual em Sobressalentes > Movimentar.
+// no formato código;quantidade. Idempotente por peça: a ordem guarda
+// pecasBaixadas (código+quantidade+data) e o app confere também as saídas
+// já ligadas à OM no histórico. Só a diferença baixa/devolve; nunca o
+// total de novo. Quem recusar faz a baixa manual em Sobressalentes.
 function baixarPecasAposConclusao(ordem){
   if(!ordem||!['Concluída','Encerrada'].includes(ordem.status)) return;
-  if(ordem.estoqueBaixadoEm||ordem.estoqueBaixaRecusada) return;
-  const ordemSalva=lerOrdens().find(o=>o.id===ordem.id);
-  if(ordemSalva&&(ordemSalva.estoqueBaixadoEm||ordemSalva.estoqueBaixaRecusada)) return;
-  const itens=parsePecasMateriais(ordem.materiais);
+  const ordemSalva=lerOrdens().find(o=>o.id===ordem.id)||ordem;
+  const itens=parsePecasMateriais(ordemSalva.materiais);
   if(!itens.length) return;
-  const resumo=itens.map(({peca,quantidade})=>`• ${peca.codigo} — ${peca.descricao||''}: baixar ${fmtQtdEstoque(quantidade)} ${peca.unidade||'un'} (estoque ${fmtQtdEstoque(peca.estoque)})`).join('\n');
+  // Idempotencia por peca: o que ja saiu para esta OM (baixa automatica ou
+  // saida manual ligada a OM, liquido de estornos) nao baixa de novo, mesmo
+  // salvando/concluindo varias vezes ou reabrindo e concluindo outra vez.
+  const jaBaixadas=Array.isArray(ordemSalva.pecasBaixadas)?ordemSalva.pecasBaixadas:[];
+  const recusadas=ordemSalva.estoqueBaixaRecusadaQtd||{};
+  const pendentes=[];
+  itens.forEach(({peca,quantidade})=>{
+    const marcada=jaBaixadas.filter(b=>b.pecaId===peca.id||normalizarTextoEq(b.codigo)===normalizarTextoEq(peca.codigo))
+      .reduce((soma,b)=>soma+numEstoque(b.quantidade),0);
+    const jaSaiu=Math.max(marcada,qtdJaBaixadaOM(ordemSalva.numero,peca));
+    const diferenca=quantidade-jaSaiu;
+    if(Math.abs(diferenca)<0.000001)return;
+    // Recusou esta mesma quantidade antes: nao pergunta de novo a cada salvar.
+    if(numEstoque(recusadas[peca.codigo])===quantidade)return;
+    pendentes.push({peca,quantidade,diferenca,jaSaiu});
+  });
+  if(!pendentes.length) return;
+  const linhas=pendentes.map(({peca,quantidade,diferenca,jaSaiu})=>diferenca>0
+    ?`• ${peca.codigo} — ${peca.descricao||''}: baixar ${fmtQtdEstoque(diferenca)} ${peca.unidade||'un'}${jaSaiu>0?` (já baixado ${fmtQtdEstoque(jaSaiu)} de ${fmtQtdEstoque(quantidade)})`:''} (estoque ${fmtQtdEstoque(peca.estoque)})`
+    :`• ${peca.codigo} — ${peca.descricao||''}: devolver ${fmtQtdEstoque(-diferenca)} ${peca.unidade||'un'} ao estoque (baixado ${fmtQtdEstoque(jaSaiu)}, necessário agora ${fmtQtdEstoque(quantidade)})`).join('\n');
   const ordens=lerOrdens();
   const i=ordens.findIndex(o=>o.id===ordem.id);
   if(i<0) return;
-  if(!confirm(`Dar baixa no estoque das peças desta ordem (${ordem.numero})?\n\n${resumo}`)){
-    ordens[i]={...ordens[i],estoqueBaixaRecusada:true,atualizadaEm:new Date().toISOString()};
+  if(!confirm(`Ajustar o estoque das peças desta ordem (${ordemSalva.numero})?\n\n${linhas}`)){
+    const novasRecusas={...recusadas};
+    pendentes.forEach(({peca,quantidade})=>{novasRecusas[peca.codigo]=quantidade;});
+    ordens[i]={...ordens[i],estoqueBaixaRecusadaQtd:novasRecusas,atualizadaEm:new Date().toISOString()};
     salvarOrdens(ordens);
     return;
   }
   const lista=lerSobressalentes();
-  itens.forEach(({peca,quantidade})=>{
+  const agora=new Date().toISOString();
+  const novasBaixadas=jaBaixadas.slice();
+  pendentes.forEach(({peca,diferenca})=>{
     const j=lista.findIndex(p=>p.id===peca.id);
     if(j<0) return;
-    lista[j]={...lista[j],estoque:Math.max(0,numEstoque(lista[j].estoque)-quantidade),atualizadaEm:new Date().toISOString()};
+    lista[j]={...lista[j],estoque:Math.max(0,numEstoque(lista[j].estoque)-diferenca),atualizadaEm:agora};
   });
   if(!salvarSobressalentes(lista)) return;
-  itens.forEach(({peca,quantidade})=>{
+  pendentes.forEach(({peca,quantidade,diferenca})=>{
     const atualizada=lista.find(p=>p.id===peca.id)||peca;
-    registrarMovEstoque(atualizada,'saida',quantidade,`Baixa na conclusão da ordem ${ordem.numero}`,ordem.numero);
+    const mov=registrarMovEstoque(atualizada,diferenca>0?'saida':'entrada',Math.abs(diferenca),
+      diferenca>0?`Baixa na conclusão da ordem ${ordemSalva.numero}`:`Devolução por redução da quantidade na ordem ${ordemSalva.numero}`,
+      ordemSalva.numero);
+    const k=novasBaixadas.findIndex(b=>b.pecaId===peca.id||normalizarTextoEq(b.codigo)===normalizarTextoEq(peca.codigo));
+    const registro={pecaId:peca.id,codigo:peca.codigo,quantidade,baixadoEm:agora,movId:mov?.id||''};
+    if(k>=0)novasBaixadas[k]={...novasBaixadas[k],...registro};else novasBaixadas.push(registro);
   });
-  ordens[i]={...ordens[i],estoqueBaixadoEm:new Date().toISOString(),atualizadaEm:new Date().toISOString()};
+  const novasRecusas={...recusadas};
+  pendentes.forEach(({peca})=>{delete novasRecusas[peca.codigo];});
+  ordens[i]={...ordens[i],pecasBaixadas:novasBaixadas,estoqueBaixadoEm:agora,
+    estoqueBaixaRecusada:false,estoqueBaixaRecusadaQtd:novasRecusas,atualizadaEm:agora};
   salvarOrdens(ordens);
   if(typeof renderizarSobressalentes==='function')renderizarSobressalentes();
 }

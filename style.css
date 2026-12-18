@@ -1806,3 +1806,5 @@ select.form-control option{background:#0b1220;color:#f8fafc}
 .sb-mov.saida{background:rgba(239,68,68,.16);color:#fca5a5;border:1px solid rgba(239,68,68,.45)}
 .sb-mov.ajuste{background:#1e293b;color:#94a3b8;border:1px solid #475569}
 @media(max-width:800px){#page-sobressalentes{padding:14px}#page-sobressalentes .om-filtros{grid-template-columns:1fr}}
+.sb-mov.estorno{background:rgba(59,130,246,.15);color:#93c5fd;border:1px solid rgba(59,130,246,.45)}
+.sb-estornada{color:#f59e0b;font-weight:700}

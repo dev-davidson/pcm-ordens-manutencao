@@ -198,7 +198,9 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 - O código da peça é único: repetir um código já cadastrado é bloqueado. Na importação, código que já existe é atualizado, não duplica; linha sem código é ignorada.
 - Status: zerada (estoque zero, vermelho), abaixo do mínimo (âmbar), no mínimo e OK. A quantidade sugerida de compra volta ao dobro do estoque mínimo: ex.: mínimo 2 e estoque 1, comprar 3.
 - Saída maior que o estoque pede confirmação e baixa até zerar, nunca fica negativo. Editar o estoque no cadastro registra ajuste no histórico da peça.
-- A baixa automática na conclusão acontece uma vez por ordem e só para linha de Materiais no formato código;quantidade de peça cadastrada. Se recusar, faça a baixa manual em Sobressalentes, no ícone de movimentar. Texto livre em Materiais não baixa nada.
+- A baixa automática na conclusão acontece uma vez por peça em cada ordem e só para linha de Materiais no formato código;quantidade de peça cadastrada. Salvar ou concluir a mesma ordem várias vezes, ou reabrir e concluir de novo, não baixa de novo: a ordem guarda as peças já baixadas e o app confere as saídas já ligadas à OM no histórico, inclusive saída manual. Se a quantidade necessária mudar depois da baixa, só a diferença é baixada ou devolvida, nunca o total outra vez. Se recusar, faça a baixa manual em Sobressalentes, no ícone de movimentar. Texto livre em Materiais não baixa nada.
+- Saída manual ligada a uma OM que já baixou a peça pede confirmação antes de registrar outra, para não duplicar.
+- Errou uma movimentação (ex.: saída duplicada)? No histórico da peça, clique no botão de estornar da linha: o estoque é devolvido, a movimentação original continua no histórico marcada como estornada e entra uma linha de estorno. Não apague a peça nem edite o estoque na mão para corrigir.
 - Sobressalentes e movimentações entram no backup completo e chamam o aviso de dados novos.
 
 ### Cuidados
