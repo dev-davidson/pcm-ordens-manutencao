@@ -311,6 +311,7 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 6. Preencha no Excel as abas que quiser (não precisa preencher todas), apague as linhas de exemplo e salve. Datas em dd/mm/aaaa, números com vírgula (2,5) e equipe Mecânica/Elétrica com ou sem acento são aceitos. Tarefas/checklist e peças separam os itens por |; peça vai como código x quantidade.
 7. Clique em Subir planilha preenchida (.xlsx ou .csv de uma aba do modelo) e confira a prévia: quantos registros são novos, quantos atualizam os existentes e quais linhas têm erro. Nada é gravado na prévia.
 8. Confirmando, o app primeiro baixa o backup completo dos dados atuais e depois grava. Guarde esse backup: é ele que permite voltar atrás.
+9. Revisar em lote (exportar → revisar → subir): clique em Exportar planilha com os dados atuais para baixar pcm-pro-dados-AAAA-MM-DD.xlsx com os cadastros de agora — Equipamentos, Sobressalentes, Planos e Ordens abertas/planejadas (com número da OM, para atualizar sem duplicar), sem linhas de exemplo. Revise no Excel, salve e suba o arquivo de volta em Subir planilha preenchida: a prévia mostra só atualizações, zero novos e nada duplica; tarefa de checklist já marcada continua marcada. Poucos planos, altere direto no app; muitos, revise no Excel.
 
 ### Regras importantes
 
@@ -323,6 +324,7 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 - Linha de exemplo esquecida na planilha (começa com EXEMPLO) é ignorada e avisada na prévia. Linha com erro (tag repetida no arquivo, FT vazio, data ou equipe inválida) não entra; as demais importam normalmente.
 - Estoque de peça que muda na importação gera movimentação de ajuste no histórico da peça; peça nova com estoque gera a entrada inicial.
 - Depois de importar, o aviso de dados novos chama o backup de novo: confira os cadastros e faça o backup com os dados já importados.
+- A planilha exportada não se atualiza sozinha: se alterar algo no app depois de exportar, exporte de novo antes de revisar, para não subir uma versão velha por cima. Linha apagada da planilha não exclui o cadastro no app. O backup completo (JSON) continua sendo a cópia de segurança de tudo; a planilha é para revisar cadastro.
 
 ### Cuidados
 

@@ -3401,7 +3401,12 @@ function impAplicarPrevia(previa){
       const i=existente?lista.findIndex(o=>o.id===existente.id):-1;
       if(i>=0){
         const mesclada=impMesclar(lista[i],resto);
-        if(checklist&&checklist.length) mesclada.checklist=checklist;
+        if(checklist&&checklist.length){
+          // Reimportar (ex.: planilha exportada e revisada) não apaga as
+          // tarefas já marcadas: mesmo texto mantém feito/quem/quando.
+          const anteriores=new Map(checklistOrdem(lista[i]).map(it=>[normalizarTextoEq(it.texto),it]));
+          mesclada.checklist=checklist.map(it=>{const a=anteriores.get(normalizarTextoEq(it.texto));return a?{...it,feito:a.feito,feitoPor:a.feitoPor,feitoEm:a.feitoEm}:it;});
+        }
         lista[i]={...mesclada,atualizadaEm:agora};atualizados++;
       }else{
         const numero=resto.numero||gerarNumero();
@@ -3454,6 +3459,71 @@ function baixarPlanilhaModelo(){
     XLSX.utils.book_append_sheet(wb,ws,nome);
   });
   XLSX.writeFile(wb,'pcm-pro-planilha-modelo-importacao.xlsx');
+}
+
+// ---- Exportar planilha com os dados atuais (mesmo formato do modelo) ----
+// Ciclo de revisão: exportar -> revisar no Excel -> subir de volta. A
+// planilha exportada não se atualiza sozinha quando o app muda; por isso,
+// antes de revisar, exporte de novo. O backup completo (JSON) continua
+// sendo a cópia de segurança de tudo.
+function impDataBR(iso){
+  const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m?`${m[3]}/${m[2]}/${m[1]}`:'';
+}
+function impDataHoraBR(iso){
+  const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+  return m?`${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}`:impDataBR(iso);
+}
+function impNumExport(v){
+  if(v===null||v===undefined||v==='') return '';
+  const n=Number(v);
+  return Number.isFinite(n)?n:'';
+}
+function impExportarAbas(){
+  const hoje=impDataBR(dataLocalISO());
+  const instrucoes=[
+    ['PCM Pro — Planilha com os dados atuais (exportada em '+hoje+')'],
+    [''],
+    ['Esta planilha saiu do app com os cadastros de agora, no mesmo formato do modelo de importação.'],
+    ['Ciclo de revisão: 1) revise no Excel o que precisar; 2) salve; 3) volte em Configurações e Importação e clique em Subir planilha preenchida; 4) confira a prévia (só atualizações, se nada novo foi criado) e confirme.'],
+    ['Atenção: esta planilha NÃO se atualiza sozinha. Se você alterar algo no app depois de exportar, exporte de novo antes de revisar, para não subir uma versão velha por cima.'],
+    ['Importar nunca apaga: equipamento atualiza pela TAG, plano por código + equipamento, peça pelo código e ordem pelo número da OM. Célula vazia não apaga o cadastro. Linha apagada da planilha NÃO exclui o cadastro no app.'],
+    ['A aba Ordens traz só as ordens abertas/planejadas (concluídas, encerradas e canceladas ficam fora), com o número da OM para a reimportação atualizar sem duplicar.'],
+    ['O backup completo (JSON) continua sendo a cópia de segurança de tudo, incluindo histórico e movimentações. Esta planilha é para revisar cadastro, não substitui o backup.'],
+    ['Datas em dd/mm/aaaa. Tarefas/checklist: uma por linha dentro da célula (Alt+Enter). Peças necessárias: uma por linha no formato CODIGO;QUANTIDADE. Não mude o nome das abas nem das colunas.']
+  ];
+  const cab=aba=>IMP_ABAS[aba].colunas.map(c=>c[1]);
+  const equipamentos=lerEquipamentos().map(e=>[e.tag||'',e.nome||'',e.area||'',e.criticidade||'',e.fabricanteModelo||'',impNumExport(e.ano),e.observacoes||'']);
+  const sobressalentes=lerSobressalentes().map(p=>[p.codigo||'',p.descricao||'',p.unidade||'un',impNumExport(p.estoque),impNumExport(p.minimo),p.local||'',p.equipamentos||'',p.fornecedor||'',impNumExport(p.preco),p.observacoes||'']);
+  const planos=lerPlanos().map(p=>[p.codigo||'',p.equipamento||'',p.equipe||'',p.descricao||'',impNumExport(p.ft),impNumExport(p.hhPrevista),impDataBR(p.ultimaData),String(p.tarefas||''),String(p.pecasNecessarias||'')]);
+  const fechadas=['Concluída','Encerrada','Cancelada'];
+  const ordens=lerOrdens().filter(o=>!fechadas.includes(o.status)).map(o=>[
+    impDataBR(o.dataAbertura),o.equipamento||'',o.setor||'',o.tipo||'',o.prioridade||'',o.solicitante||'',
+    o.responsavel||progEquipeOrdem(o),o.status||'',impDataBR(o.dataPrevista),impNumExport(o.hhPrevista),
+    qtdTecnicosOrdem(o),o.descricao||'',o.falha||'',o.materiais||'',o.numero||'',
+    checklistOrdem(o).map(i=>i.texto).join('\n'),impNumExport(o.hhRealizada),o.tecnicoNome||'',o.tecnicoChapa||'',
+    impDataHoraBR(o.dataHoraInicio),impDataHoraBR(o.dataHoraFim),o.execucao||'']);
+  return [
+    {nome:'Instruções',linhas:instrucoes},
+    {nome:'Equipamentos',linhas:[cab('equipamentos'),...equipamentos]},
+    {nome:'Sobressalentes',linhas:[cab('sobressalentes'),...sobressalentes]},
+    {nome:'Planos',linhas:[cab('planos'),...planos]},
+    {nome:'Ordens',linhas:[cab('ordens'),...ordens]}
+  ];
+}
+function exportarPlanilhaDadosAtuais(){
+  if(typeof XLSX==='undefined'){
+    alert('A biblioteca de planilha ainda não carregou. Conecte na internet uma vez e recarregue o app; depois ela fica guardada para uso offline.');
+    return;
+  }
+  if(!usuarioAtual){alert('Entre no sistema para exportar.');return;}
+  const wb=XLSX.utils.book_new();
+  impExportarAbas().forEach(({nome,linhas})=>{
+    const ws=XLSX.utils.aoa_to_sheet(linhas);
+    ws['!cols']=linhas[0].map((_,i)=>({wch:Math.min(42,Math.max(16,...linhas.map(l=>String(l[i]??'').split('\n')[0].length+2)))}));
+    XLSX.utils.book_append_sheet(wb,ws,nome);
+  });
+  XLSX.writeFile(wb,`pcm-pro-dados-${dataLocalISO()}.xlsx`);
 }
 
 // ---- Leitura do arquivo (.xlsx via SheetJS, .csv próprio) ----
