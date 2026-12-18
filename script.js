@@ -1318,8 +1318,7 @@ function montarOrdemDoPlano(plano,ordens){
   const ano=new Date().getFullYear();
   const numeros=ordens.map(o=>Number(String(o.numero||'').split('-').pop())).filter(Number.isFinite);
   const tarefas=String(plano.tarefas||'').split(/\r?\n/).map(t=>t.trim()).filter(Boolean);
-  const descricao=[`Preventiva do plano ${plano.codigo}${plano.descricao?' — '+plano.descricao:''}`,
-    ...(tarefas.length?['','Checklist:',...tarefas.map(t=>'☐ '+t)]:[])].join('\n');
+  const descricao=`Preventiva do plano ${plano.codigo}${plano.descricao?' — '+plano.descricao:''}`;
   const agora=new Date().toISOString();
   return {ordem:{
     id:`om_${Date.now()}_${Math.random().toString(36).slice(2,8)}_${ordens.length}`,
@@ -1338,6 +1337,8 @@ function montarOrdemDoPlano(plano,ordens){
     hhRealizada:0,
     descricao,
     falha:`Manutenção preventiva programada (FT de ${plano.ft} dias). Última manutenção: ${dataBRPlano(plano.ultimaData)}.`,
+    checklist:tarefas.map(t=>novoItemChecklist(t)),
+    assinaturaExecutante:'',assinaturaConfirmada:false,assinaturaConfirmadaEm:'',
     materiais:'',observacaoAtividade:'',tecnicoNome:'',tecnicoChapa:'',
     dataHoraInicio:'',dataHoraFim:'',execucao:'',
     planoId:plano.id,planoCodigo:plano.codigo,planoDataPrevista:proximaISO,
@@ -1495,6 +1496,71 @@ function salvarOrdens(lista){ const ok=salvarLocalStorage(chaveOrdens(), lista);
 // HH prevista = tempo estimado do serviço; HH total = HH prevista x técnicos.
 function qtdTecnicosOrdem(o){ const n=Math.floor(Number(o?.qtdTecnicos)); return Number.isFinite(n)&&n>=1?n:1; }
 function hhTotalOrdem(o){ return (Number(o?.hhPrevista)||0)*qtdTecnicosOrdem(o); }
+
+// Checklist marcável da ordem: [{id,texto,feito,feitoPor,feitoEm}].
+// Ordem antiga de plano (checklist em texto ☐ na descrição) é convertida
+// na leitura, sem duplicar: ao salvar, vira itens reais e sai da descrição.
+function novoItemChecklist(texto){ return {id:`ck_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,texto:String(texto||'').trim(),feito:false,feitoPor:'',feitoEm:''}; }
+function checklistOrdem(o){
+  if(Array.isArray(o?.checklist)) return o.checklist.filter(i=>i&&String(i.texto||'').trim()).map(i=>({id:i.id||novoItemChecklist(i.texto).id,texto:String(i.texto).trim(),feito:!!i.feito,feitoPor:String(i.feitoPor||''),feitoEm:String(i.feitoEm||'')}));
+  return String(o?.descricao||'').split(/\r?\n/).map(l=>l.trim()).filter(l=>/^[☐☑]/.test(l)).map(l=>{const it=novoItemChecklist(l.replace(/^[☐☑]\s*/,''));it.feito=l.startsWith('☑');return it;});
+}
+function checklistProgresso(o){ const itens=checklistOrdem(o); const feitas=itens.filter(i=>i.feito).length; return {feitas,total:itens.length,faltam:itens.length-feitas,pct:itens.length?Math.round(feitas/itens.length*100):0}; }
+function descricaoSemChecklist(desc){ return String(desc||'').split(/\r?\n/).filter(l=>!/^[☐☑]/.test(l.trim())&&normalizarTextoEq(l)!=='checklist:').join('\n').replace(/\n{3,}/g,'\n\n').trim(); }
+function checklistMetaTexto(i){ if(!i.feito)return ''; const quando=i.feitoEm?new Date(i.feitoEm):null; const data=quando&&!Number.isNaN(quando.getTime())?quando.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''; return [i.feitoPor,data].filter(Boolean).join(' · '); }
+function linhaChecklistForm(i){
+  return `<div class="om-check-item" data-id="${escapeHtml(i.id)}" data-feito-por="${escapeHtml(i.feitoPor||'')}" data-feito-em="${escapeHtml(i.feitoEm||'')}">
+   <input type="checkbox" class="om-check-feito" ${i.feito?'checked':''} onchange="alternarTarefaChecklist(this)" title="Marcar tarefa como feita">
+   <input type="text" class="form-control om-check-texto ${i.feito?'feita':''}" value="${escapeHtml(i.texto)}" maxlength="200" placeholder="Tarefa">
+   <small class="om-check-meta">${escapeHtml(checklistMetaTexto(i))}</small>
+   <button type="button" class="om-icon-btn" title="Remover tarefa" onclick="removerTarefaChecklist(this)"><i class="fas fa-trash"></i></button></div>`;
+}
+function secaoChecklistFormOM(atual){
+  const itens=atual?checklistOrdem(atual):[];
+  return `<div class="om-span-full om-checklist"><label>Checklist da ordem — marque cada tarefa feita</label>
+   <div class="om-check-progresso"><div class="om-check-barra"><div id="om-check-barra-fill"></div></div><strong id="om-check-progresso-txt"></strong></div>
+   <div id="om-check-itens">${itens.map(linhaChecklistForm).join('')||'<p class="text-muted om-check-vazio">Nenhuma tarefa. Adicione abaixo, uma por vez. Ordem gerada de plano já nasce com as tarefas do plano.</p>'}</div>
+   <div class="om-check-add"><input type="text" id="om-check-nova" class="form-control" maxlength="200" placeholder="Nova tarefa — ex.: Verificar nível de óleo" onkeydown="if(event.key==='Enter'){event.preventDefault();adicionarTarefaChecklist();}">
+   <button type="button" class="btn btn-outline-light" onclick="adicionarTarefaChecklist()"><i class="fas fa-plus"></i> Adicionar tarefa</button></div></div>`;
+}
+function coletarChecklistForm(){
+  return [...document.querySelectorAll('#om-check-itens .om-check-item')].map(row=>{
+    const texto=row.querySelector('.om-check-texto')?.value.trim()||'';
+    const feito=!!row.querySelector('.om-check-feito')?.checked;
+    return {id:row.dataset.id||novoItemChecklist(texto).id,texto,feito,feitoPor:feito?(row.dataset.feitoPor||''):'' ,feitoEm:feito?(row.dataset.feitoEm||''):''};
+  }).filter(i=>i.texto);
+}
+function atualizarProgressoChecklistForm(){
+  const itens=coletarChecklistForm(); const feitas=itens.filter(i=>i.feito).length;
+  const txt=document.getElementById('om-check-progresso-txt'); const fill=document.getElementById('om-check-barra-fill');
+  if(txt)txt.textContent=itens.length?`${feitas} de ${itens.length} tarefas (${Math.round(feitas/itens.length*100)}%)`:'Sem tarefas';
+  if(fill)fill.style.width=(itens.length?Math.round(feitas/itens.length*100):0)+'%';
+}
+function adicionarTarefaChecklist(){
+  const input=document.getElementById('om-check-nova'); const texto=input?.value.trim(); if(!texto){input?.focus();return;}
+  const area=document.getElementById('om-check-itens'); area.querySelector('.om-check-vazio')?.remove();
+  area.insertAdjacentHTML('beforeend',linhaChecklistForm(novoItemChecklist(texto)));
+  input.value=''; input.focus(); atualizarProgressoChecklistForm();
+}
+function removerTarefaChecklist(btn){ btn.closest('.om-check-item')?.remove(); atualizarProgressoChecklistForm(); }
+function alternarTarefaChecklist(checkbox){
+  const row=checkbox.closest('.om-check-item'); if(!row)return;
+  const textoEl=row.querySelector('.om-check-texto');
+  if(checkbox.checked){
+    const quem=document.querySelector('#form-om [name="tecnicoNome"]')?.value.trim()||usuarioAtual||'';
+    row.dataset.feitoPor=quem; row.dataset.feitoEm=new Date().toISOString();
+  }else{ row.dataset.feitoPor=''; row.dataset.feitoEm=''; }
+  textoEl?.classList.toggle('feita',checkbox.checked);
+  const meta=row.querySelector('.om-check-meta');
+  if(meta)meta.textContent=checklistMetaTexto({feito:checkbox.checked,feitoPor:row.dataset.feitoPor,feitoEm:row.dataset.feitoEm});
+  atualizarProgressoChecklistForm();
+  // Ordem já salva: marcar grava na hora (e chama o aviso de backup).
+  const ordemId=document.getElementById('form-om')?.dataset.ordemId;
+  if(ordemId){
+    const lista=lerOrdens(); const i=lista.findIndex(o=>o.id===ordemId);
+    if(i>=0){ lista[i]={...lista[i],checklist:coletarChecklistForm(),descricao:descricaoSemChecklist(lista[i].descricao),atualizadaEm:new Date().toISOString()}; if(salvarOrdens(lista))renderizarOrdens(); }
+  }
+}
 function fmtHHDecimal(v){ return (Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:2}); }
 function atualizarHHTotalFormOM(){ const hh=Number(document.querySelector('#form-om [name="hhPrevista"]')?.value||0); const q=Math.max(1,Math.floor(Number(document.querySelector('#form-om [name="qtdTecnicos"]')?.value)||1)); const el=document.getElementById('om-hh-total-preview'); if(el)el.textContent=`HH total: ${fmtHHDecimal(hh)}h x ${q} técnico${q>1?'s':''} = ${fmtHHDecimal(hh*q)} HH`; }
 function proximoNumeroOM(){
@@ -1506,7 +1572,7 @@ function novaOrdemManutencao(id=null){
  const area=document.getElementById('om-form-area'); const atual=id?lerOrdens().find(o=>o.id===id):null;
  const v=(k)=>escapeHtml(atual?.[k]??'');
  area.innerHTML=`<section class="om-form" id="om-editor"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><h3><i class="fas fa-clipboard-list"></i> ${atual?'Editar ordem':'Nova Ordem de Manutenção'}</h3><button class="btn btn-sm btn-outline-light" onclick="fecharFormOM()">Fechar</button></div>
- <form id="form-om" onsubmit="salvarOrdemManutencao(event, ${atual?`'${atual.id}'`:'null'})"><div class="om-form-grid">
+ <form id="form-om" data-ordem-id="${atual?atual.id:''}" onsubmit="salvarOrdemManutencao(event, ${atual?`'${atual.id}'`:'null'})"><div class="om-form-grid">
  <div><label>Número da OM</label><input class="form-control" value="${v('numero')||(!atual?proximoNumeroOM():'')}" readonly></div>
  <div><label>Data de abertura *</label><input class="form-control" name="dataAbertura" type="date" value="${v('dataAbertura')||dataLocalISO()}" required></div>
  <div><label>Equipamento / TAG *</label><input class="form-control" name="equipamento" value="${v('equipamento')}" required maxlength="120" placeholder="Ex.: Prensa Hidráulica - PR-01"></div>
@@ -1520,7 +1586,8 @@ function novaOrdemManutencao(id=null){
  <div><label>HH prevista — tempo do serviço (h)</label><input class="form-control" name="hhPrevista" type="number" min="0" step="0.01" value="${v('hhPrevista')}" placeholder="0,00" oninput="atualizarHHTotalFormOM()"></div>
  <div><label>Quantidade de técnicos</label><input class="form-control" name="qtdTecnicos" type="number" min="1" step="1" value="${atual?qtdTecnicosOrdem(atual):1}" oninput="atualizarHHTotalFormOM()"><small class="om-hh-total" id="om-hh-total-preview"></small></div>
  <div><label>HH realizada</label><input class="form-control" name="hhRealizada" type="number" min="0" step="0.01" value="${v('hhRealizada')}" placeholder="Preencher na conclusão"></div>
- <div class="om-span-2"><label>Descrição do serviço *</label><textarea class="form-control" name="descricao" required maxlength="2000">${v('descricao')}</textarea></div>
+ <div class="om-span-2"><label>Descrição do serviço *</label><textarea class="form-control" name="descricao" required maxlength="2000">${escapeHtml(atual?descricaoSemChecklist(atual.descricao):'')}</textarea></div>
+ ${secaoChecklistFormOM(atual)}
  <div><label>Falha / necessidade identificada</label><textarea class="form-control" name="falha" maxlength="1500">${v('falha')}</textarea></div>
  <div class="om-span-2"><label>Materiais / recursos necessários</label><textarea class="form-control" name="materiais" maxlength="1500">${v('materiais')}</textarea></div>
  <div class="om-span-2"><label>Apontamento do técnico — atividade / observação</label><textarea class="form-control" name="observacaoAtividade" maxlength="2000" placeholder="Transcrever o apontamento registrado à mão pelo técnico">${v('observacaoAtividade')}</textarea></div>
@@ -1529,8 +1596,10 @@ function novaOrdemManutencao(id=null){
  <div><label>Data e hora de início</label><input class="form-control" name="dataHoraInicio" type="datetime-local" value="${v('dataHoraInicio')}"></div>
  <div><label>Data e hora de término</label><input class="form-control" name="dataHoraFim" type="datetime-local" value="${v('dataHoraFim')}"></div>
  <div class="om-span-2"><label>Serviço executado / observações de encerramento</label><textarea class="form-control" name="execucao" maxlength="2000">${v('execucao')}</textarea></div>
+ <div><label>Assinatura do executante (nome)</label><input class="form-control" name="assinaturaExecutante" value="${v('assinaturaExecutante')}" maxlength="120" placeholder="Quem executou e confirma o serviço"></div>
+ <div><label>Confirmação do executante</label><label class="om-assinatura-check"><input type="checkbox" name="assinaturaConfirmada" ${atual?.assinaturaConfirmada?'checked':''}> Confirmo a execução desta ordem</label><small class="om-hh-total">${atual?.assinaturaConfirmadaEm?'Confirmado em '+escapeHtml(new Date(atual.assinaturaConfirmadaEm).toLocaleString('pt-BR')):''}</small></div>
  </div><div class="om-actions"><button class="btn btn-primary" type="submit"><i class="fas fa-save"></i> Salvar ordem</button><button class="btn btn-outline-light" type="button" onclick="fecharFormOM()">Cancelar</button></div></form></section>`;
- atualizarHHTotalFormOM();
+ atualizarHHTotalFormOM(); atualizarProgressoChecklistForm();
  area.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function salvarOrdemManutencao(event,id){
@@ -1540,6 +1609,12 @@ function salvarOrdemManutencao(event,id){
  if(!Number.isFinite(qtdTecnicos)||qtdTecnicos<1){alert('A quantidade de técnicos deve ser pelo menos 1.');return;}
  if(hhPrevista<0||hhRealizada<0||!Number.isFinite(hhPrevista)||!Number.isFinite(hhRealizada)){alert('As horas não podem ser negativas.');return;}
  const ordemExistente=id?lerOrdens().find(o=>o.id===id):null;
+ const checklist=coletarChecklistForm();
+ dados.descricao=descricaoSemChecklist(dados.descricao);
+ const assinaturaConfirmada=dados.assinaturaConfirmada==='on';
+ dados.assinaturaExecutante=String(dados.assinaturaExecutante||'').trim();
+ dados.assinaturaConfirmada=assinaturaConfirmada;
+ dados.assinaturaConfirmadaEm=assinaturaConfirmada?(ordemExistente?.assinaturaConfirmada&&ordemExistente?.assinaturaConfirmadaEm?ordemExistente.assinaturaConfirmadaEm:new Date().toISOString()):'';
  if(dados.dataPrevista&&dados.dataPrevista<dados.dataAbertura&&!ordemExistente?.planoId){alert('A data prevista não pode ser anterior à abertura da ordem.');return;}
  if(dados.dataHoraInicio&&dados.dataHoraFim&&new Date(dados.dataHoraFim)<new Date(dados.dataHoraInicio)){alert('A data e hora de término não podem ser anteriores ao início. Confira os apontamentos do técnico.');return;}
  if(['Concluída','Encerrada'].includes(dados.status)){
@@ -1550,10 +1625,20 @@ function salvarOrdemManutencao(event,id){
    if(!dados.dataHoraFim)pendencias.push('data e hora de término');
    if(hhRealizada<=0)pendencias.push('HH realizada maior que zero');
    if(pendencias.length){alert('Para concluir a OM, preencha: '+pendencias.join(', ')+'.');return;}
+   const progCk=checklistProgresso({checklist});
+   if(progCk.total&&progCk.faltam){
+     if(!confirm(`Checklist incompleto: faltam ${progCk.faltam} de ${progCk.total} tarefa(s) sem marcar (${progCk.feitas} de ${progCk.total} feitas).\n\nConcluir assim mesmo? Fica registrado na ordem.`))return;
+   }
+   dados.checklistConclusao=progCk.total?`${progCk.feitas} de ${progCk.total}`:'';
+   const jaConcluida=ordemExistente&&['Concluída','Encerrada'].includes(ordemExistente.status);
+   if(progCk.total&&!jaConcluida){
+     const nota=`[Checklist na conclusão: ${progCk.feitas} de ${progCk.total} tarefas marcadas${progCk.faltam?`, faltando ${progCk.faltam}`:''}]`;
+     dados.execucao=[String(dados.execucao||'').trim(),nota].filter(Boolean).join('\n');
+   }
  }
  const lista=lerOrdens(); const agora=new Date().toISOString();
- if(id){const i=lista.findIndex(o=>o.id===id);if(i<0){alert('Ordem não encontrada.');return;}lista[i]={...lista[i],...dados,hhPrevista,qtdTecnicos,hhRealizada,atualizadaEm:agora};}
- else{lista.unshift({id:`om_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,numero:proximoNumeroOM(),...dados,hhPrevista,qtdTecnicos,hhRealizada,criadaEm:agora,atualizadaEm:agora});}
+ if(id){const i=lista.findIndex(o=>o.id===id);if(i<0){alert('Ordem não encontrada.');return;}lista[i]={...lista[i],...dados,checklist,hhPrevista,qtdTecnicos,hhRealizada,atualizadaEm:agora};}
+ else{lista.unshift({id:`om_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,numero:proximoNumeroOM(),...dados,checklist,hhPrevista,qtdTecnicos,hhRealizada,criadaEm:agora,atualizadaEm:agora});}
  if(salvarOrdens(lista)){const salva=id?lista.find(o=>o.id===id):lista[0];atualizarPlanoAposConclusao(salva);fecharFormOM();renderizarOrdens();alert(id?'Ordem atualizada com sucesso.':'Ordem criada com sucesso.');}
 }
 function fecharFormOM(){document.getElementById('om-form-area').innerHTML='';}
@@ -1569,7 +1654,7 @@ function renderizarOrdens(){
  const elHH=document.getElementById('om-hh-equipes'); if(elHH)elHH.textContent=quebra(abertas,sub=>fmtHHDecimal(sub.reduce((s,o)=>s+hhTotalOrdem(o),0))+' HH');
  const filtradas=lista.filter(o=>(!status||o.status===status)&&(!tipo||o.tipo===tipo)&&(!equipe||progEquipeOrdem(o)===equipe)&&(!busca||[o.numero,o.equipamento,o.descricao,o.setor,o.responsavel,progEquipeOrdem(o)].some(x=>String(x||'').toLowerCase().includes(busca))));
  const tbody=document.getElementById('om-tabela'); if(!filtradas.length){tbody.innerHTML='<tr><td colspan="8" class="om-empty">Nenhuma ordem encontrada para os filtros selecionados.</td></tr>';return;}
- tbody.innerHTML=filtradas.map(o=>{const eq=progEquipeOrdem(o);const q=qtdTecnicosOrdem(o);return `<tr><td><strong>${escapeHtml(o.numero)}</strong><br><small class="text-muted">${escapeHtml(o.dataAbertura||'')}</small></td><td>${escapeHtml(o.equipamento)}<br><small class="text-muted">${escapeHtml(o.setor||'')}</small></td><td><span class="pl-equipe ${escapeHtml(eq)}">${escapeHtml(eq)}</span>${o.responsavel&&normalizarTextoEq(o.responsavel)!==normalizarTextoEq(eq)?`<br><small class="text-muted">${escapeHtml(o.responsavel)}</small>`:''}</td><td>${escapeHtml(o.tipo)}<br><span class="om-prioridade ${escapeHtml(o.prioridade)}">${escapeHtml(o.prioridade)}</span></td><td>${escapeHtml(o.dataPrevista||'—')}</td><td><span class="om-status" data-status="${escapeHtml(o.status)}">${escapeHtml(o.status)}</span></td><td><strong>${fmtHHDecimal(hhTotalOrdem(o))} HH</strong><br><small class="text-muted">${fmtHHDecimal(o.hhPrevista)}h x ${q} téc.</small></td><td><button class="om-icon-btn" title="Editar" onclick="novaOrdemManutencao('${o.id}')"><i class="fas fa-edit"></i></button><button class="om-icon-btn" title="Imprimir" onclick="imprimirOrdem('${o.id}')"><i class="fas fa-print"></i></button><button class="om-icon-btn" title="Excluir" onclick="excluirOrdem('${o.id}')"><i class="fas fa-trash"></i></button></td></tr>`;}).join('');
+ tbody.innerHTML=filtradas.map(o=>{const eq=progEquipeOrdem(o);const q=qtdTecnicosOrdem(o);return `<tr><td><strong>${escapeHtml(o.numero)}</strong><br><small class="text-muted">${escapeHtml(o.dataAbertura||'')}</small></td><td>${escapeHtml(o.equipamento)}<br><small class="text-muted">${escapeHtml(o.setor||'')}</small></td><td><span class="pl-equipe ${escapeHtml(eq)}">${escapeHtml(eq)}</span>${o.responsavel&&normalizarTextoEq(o.responsavel)!==normalizarTextoEq(eq)?`<br><small class="text-muted">${escapeHtml(o.responsavel)}</small>`:''}</td><td>${escapeHtml(o.tipo)}<br><span class="om-prioridade ${escapeHtml(o.prioridade)}">${escapeHtml(o.prioridade)}</span></td><td>${escapeHtml(o.dataPrevista||'—')}</td><td><span class="om-status" data-status="${escapeHtml(o.status)}">${escapeHtml(o.status)}</span>${(()=>{const ck=checklistProgresso(o);return ck.total?`<br><span class="om-check-progresso-lista" title="Checklist: ${ck.feitas} de ${ck.total} tarefas feitas">☑ ${ck.feitas}/${ck.total}</span><span class="om-check-mini"><span style="width:${ck.pct}%"></span></span>`:'';})()}</td><td><strong>${fmtHHDecimal(hhTotalOrdem(o))} HH</strong><br><small class="text-muted">${fmtHHDecimal(o.hhPrevista)}h x ${q} téc.</small></td><td><button class="om-icon-btn" title="Editar" onclick="novaOrdemManutencao('${o.id}')"><i class="fas fa-edit"></i></button><button class="om-icon-btn" title="Imprimir" onclick="imprimirOrdem('${o.id}')"><i class="fas fa-print"></i></button><button class="om-icon-btn" title="Excluir" onclick="excluirOrdem('${o.id}')"><i class="fas fa-trash"></i></button></td></tr>`;}).join('');
 }
 function excluirOrdem(id){if(!confirm('Excluir esta ordem de manutenção?'))return;const nova=lerOrdens().filter(o=>o.id!==id);if(salvarOrdens(nova))renderizarOrdens();}
 function imprimirOrdem(id){
@@ -1585,6 +1670,9 @@ function imprimirOrdem(id){
  const hhTotal=hhTotalOrdem(o).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' HH';
  const equipeOM=progEquipeOrdem(o);
  const hhReal=Number(o.hhRealizada||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' H';
+ const itensCk=checklistOrdem(o); const progCk=checklistProgresso(o);
+ const secaoChecklist=itensCk.length?`<section class="section"><h2>02B · CHECKLIST DA ORDEM — ${progCk.feitas} DE ${progCk.total} TAREFAS MARCADAS</h2><table class="table ck-table"><thead><tr><th style="width:8%">FEITA</th><th style="width:62%">TAREFA</th><th style="width:30%">MARCADO POR / QUANDO</th></tr></thead><tbody>${itensCk.map(i=>`<tr><td class="ck-box">${i.feito?'☑':'☐'}</td><td>${val(i.texto)}</td><td>${val(checklistMetaTexto(i),'')}</td></tr>`).join('')}</tbody></table></section>`:'';
+ const assinaturaExec=val(o.assinaturaExecutante,'');
  const obs=val(o.observacaoAtividade,'');
  const exec=val(o.execucao,'');
  const temApontamento=!!(tecnico||chapa||o.dataHoraInicio||o.dataHoraFim||obs||Number(o.hhRealizada)>0);
@@ -1605,6 +1693,7 @@ function imprimirOrdem(id){
  .textgrid{display:grid;grid-template-columns:1fr 1fr;gap:3px}.textblock{border:1px solid #9aa5b1;padding:4px 5px;min-height:31px;overflow-wrap:anywhere}.textblock.full{grid-column:1/-1}.textblock .value{font-size:7pt;font-weight:600;line-height:1.2}
  .instruction{font-size:6pt;font-weight:700;color:#222;border:1px solid #9aa5b1;padding:3px 5px;background:#f5f7fa}
  .table{width:100%;border-collapse:collapse;font-size:6.1pt;margin-top:4px;table-layout:fixed}.table th{background:#e8eef5;color:#172b4d;font-weight:800;text-align:left}.table th,.table td{border:1px solid #7d8792;padding:4px;color:#111;overflow-wrap:anywhere}.table td{height:17mm;vertical-align:top}.table th{font-size:5.7pt;line-height:1.15}.assinatura-celula{display:block;border-bottom:1px solid #64748b;height:11mm;margin:0 2px 1px}
+ .ck-table td{height:auto;padding:3px 4px}.ck-box{font-size:11pt;text-align:center}
  .closing{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-top:4px}.closing .field{min-height:27px}.closing .field.wide{grid-column:span 2}
  .signatures{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:13px;break-inside:avoid}.sig{text-align:center;padding-top:9px}.sig .line{border-top:1px solid #334155;padding-top:3px;font-size:5.8pt;font-weight:800;color:#111}.sig small{display:block;color:#333;font-size:5.2pt;margin-top:1px}
  .footer{display:flex;justify-content:space-between;border-top:1px solid #aeb8c4;margin-top:6px;padding-top:3px;font-size:5.3pt;color:#333}
@@ -1618,10 +1707,11 @@ function imprimirOrdem(id){
  <div class="field"><span class="label">QUANTIDADE DE TÉCNICOS</span><span class="value">${qtdTec}</span></div><div class="field"><span class="label">HH PREVISTA PELO PCM (TEMPO DO SERVIÇO)</span><span class="value">${hhPrev}</span></div><div class="field"><span class="label">HH TOTAL (TEMPO X TÉCNICOS)</span><span class="value">${hhTotal}</span></div>
  </div></section>
  <section class="section"><h2>02 · ESCOPO DO SERVIÇO</h2><div class="textgrid">
- <div class="textblock"><span class="label">DESCRIÇÃO DO SERVIÇO</span><span class="value">${val(o.descricao)}</span></div>
+ <div class="textblock"><span class="label">DESCRIÇÃO DO SERVIÇO</span><span class="value">${val(descricaoSemChecklist(o.descricao))}</span></div>
  <div class="textblock"><span class="label">FALHA / NECESSIDADE IDENTIFICADA</span><span class="value">${val(o.falha,'NÃO INFORMADO')}</span></div>
  <div class="textblock full"><span class="label">MATERIAIS / RECURSOS NECESSÁRIOS</span><span class="value">${val(o.materiais,'NÃO INFORMADO')}</span></div>
  </div></section>
+ ${secaoChecklist}
  <section class="section"><h2>03 · APONTAMENTO DA EXECUÇÃO — PREENCHIMENTO MANUAL PELO TÉCNICO</h2>
  <div class="instruction">PREENCHER À CANETA: ATIVIDADE EXECUTADA, NOME / CHAPA, DATA E HORA DE INÍCIO E TÉRMINO E OBSERVAÇÕES.</div>
  <table class="table"><thead><tr><th style="width:20%">ATIVIDADE / ETAPA EXECUTADA</th><th style="width:17%">NOME / CHAPA</th><th style="width:13%">INÍCIO<br>DATA / HORA</th><th style="width:13%">TÉRMINO<br>DATA / HORA</th><th style="width:23%">OBSERVAÇÃO DA ATIVIDADE</th><th style="width:14%">ASSINATURA</th></tr></thead><tbody>${linhas}</tbody></table>
@@ -1637,6 +1727,7 @@ function imprimirOrdem(id){
  <div class="field"><span class="label">HH REALIZADA / APONTADA</span><span class="value">${hhReal}</span></div>
  <div class="field wide"><span class="label">OBSERVAÇÃO DA ATIVIDADE / TRANSCRIÇÃO</span><span class="value">${obs||'—'}</span></div>
  <div class="field wide"><span class="label">SERVIÇO EXECUTADO / PENDÊNCIAS</span><span class="value">${exec||'—'}</span></div>
+ <div class="field wide"><span class="label">ASSINATURA DO EXECUTANTE (CONFIRMAÇÃO NO APP)</span><span class="value">${assinaturaExec?assinaturaExec+(o.assinaturaConfirmada?' — CONFIRMADO NO APP':''):''}</span></div>
  </div></section>
  <div class="signatures"><div class="sig"><div class="line">RESPONSÁVEL PELA EXECUÇÃO</div><small>NOME / ASSINATURA / DATA</small></div><div class="sig"><div class="line">PCM — CONFERÊNCIA E ENCERRAMENTO</div><small>NOME / ASSINATURA / DATA</small></div><div class="sig"><div class="line">LIBERAÇÃO DA ÁREA / PRODUÇÃO</div><small>NOME / ASSINATURA / DATA</small></div></div>
  <footer class="footer"><span>PCM 4.0 · CONTROLE DE MANUTENÇÃO</span><span>OM ${numero} · DOCUMENTO DE CONTROLE</span></footer>
@@ -1646,7 +1737,7 @@ function imprimirOrdem(id){
  w.document.open();w.document.write(html);w.document.close();
 }
 
-function exportarOrdensCSV(){const lista=lerOrdens();if(!lista.length){alert('Não existem ordens para exportar.');return;}const cols=['numero','dataAbertura','equipamento','setor','tipo','prioridade','solicitante','responsavel','equipe','status','dataPrevista','hhPrevista','qtdTecnicos','hhTotal','hhRealizada','descricao','falha','materiais','execucao'];const csv='\uFEFF'+[cols.join(';'),...lista.map(o=>{const linha={...o,equipe:progEquipeOrdem(o),qtdTecnicos:qtdTecnicosOrdem(o),hhTotal:hhTotalOrdem(o)};return cols.map(k=>'"'+String(linha[k]??'').replace(/"/g,'""')+'"').join(';');})].join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Ordens_Manutencao_PCM.csv';a.click();URL.revokeObjectURL(url);}
+function exportarOrdensCSV(){const lista=lerOrdens();if(!lista.length){alert('Não existem ordens para exportar.');return;}const cols=['numero','dataAbertura','equipamento','setor','tipo','prioridade','solicitante','responsavel','equipe','status','dataPrevista','hhPrevista','qtdTecnicos','hhTotal','hhRealizada','checklistProgresso','checklist','assinaturaExecutante','descricao','falha','materiais','execucao'];const csv='\uFEFF'+[cols.join(';'),...lista.map(o=>{const ck=checklistProgresso(o);const linha={...o,equipe:progEquipeOrdem(o),qtdTecnicos:qtdTecnicosOrdem(o),hhTotal:hhTotalOrdem(o),checklistProgresso:ck.total?`${ck.feitas} de ${ck.total}`:'',checklist:checklistOrdem(o).map(i=>(i.feito?'☑ ':'☐ ')+i.texto).join(' | ')};return cols.map(k=>'"'+String(linha[k]??'').replace(/"/g,'""')+'"').join(';');})].join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Ordens_Manutencao_PCM.csv';a.click();URL.revokeObjectURL(url);}
 
 
 // ==================== PROGRAMAÇÃO SEMANAL ====================

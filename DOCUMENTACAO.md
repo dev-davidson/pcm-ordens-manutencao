@@ -115,7 +115,7 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 - Quem manda na periodicidade é o FT, em dias: próxima data = data da última manutenção + FT, mesmo se o nome do plano diz “quinzenal”.
 - Mecânica é azul e Elétrica é laranja.
 - Gerar ordem não duplica: se já existe ordem aberta do mesmo plano para a mesma data prevista, o app avisa e não cria outra, inclusive no lote.
-- A ordem gerada nasce Preventiva, Planejada, com equipamento, área, checklist, HH prevista, data prevista e equipe preenchidos; prioridade Alta se o plano está vencido ou o equipamento é de criticidade alta.
+- A ordem gerada nasce Preventiva, Planejada, com equipamento, área, checklist marcável (as tarefas do plano), HH prevista, data prevista e equipe preenchidos; prioridade Alta se o plano está vencido ou o equipamento é de criticidade alta.
 - Ao concluir/encerrar a ordem gerada, a data da última manutenção do plano anda para a data de término da ordem e a próxima data recalcula sozinha.
 - Mesmo código + mesmo equipamento não cadastra duas vezes; na importação, esse plano é atualizado e linha sem código, equipamento ou FT é ignorada.
 
@@ -134,8 +134,9 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 2. Preencha data de abertura, equipamento/TAG, setor, tipo, prioridade, solicitante, responsável/equipe, status, data prevista, HH prevista (tempo do serviço), quantidade de técnicos e descrição do serviço. A tela mostra a HH total calculada: HH prevista × técnicos (ex.: 2,5h × 2 técnicos = 5,0 HH). Falha/necessidade e materiais/recursos ajudam a preparar o serviço.
 3. Salve. Busque por OM, equipamento ou descrição e filtre por status, tipo e equipe. A lista mostra a equipe de cada ordem (Mecânica azul, Elétrica laranja) e a HH total; os cards de ordens abertas e HH em aberto trazem a quebra por equipe.
 4. No ícone de editar, atualize a ordem; no de imprimir, abra a folha A4 da OM para imprimir/salvar em PDF; no de excluir, apague a ordem.
-5. Na conclusão, transcreva o apontamento do técnico: atividade/observação, nome, chapa/matrícula, data e hora de início e término, HH realizada e serviço executado/pendências. Mude o status para Concluída ou Encerrada e salve.
-6. Exportar CSV baixa as ordens.
+5. Marque o checklist da ordem tarefa por tarefa, conforme for executando: a barra mostra o progresso (ex.: 3 de 7). Marcar numa ordem já salva grava na hora e chama o aviso de backup. Ordem gerada de plano já nasce com as tarefas do plano como checklist marcável; em ordem manual, adicione/remova tarefas no formulário (campo Nova tarefa + Adicionar tarefa).
+6. Na conclusão, transcreva o apontamento do técnico: atividade/observação, nome, chapa/matrícula, data e hora de início e término, HH realizada e serviço executado/pendências. Mude o status para Concluída ou Encerrada e salve.
+7. Exportar CSV baixa as ordens, com progresso e itens do checklist.
 
 ### Regras importantes
 
@@ -143,7 +144,9 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 - Para Concluída/Encerrada é obrigatório: nome do técnico, chapa, início, término e HH realizada maior que zero. Término antes do início é bloqueado.
 - Data prevista anterior à abertura é bloqueada, exceto em ordem gerada de plano vencido, que mantém a data original.
 - HH prevista e realizada são digitadas em horas decimais (ex.: 2,5 = duas horas e meia). A HH prevista é o tempo do serviço; a HH total é esse tempo multiplicado pela quantidade de técnicos da ordem (padrão 1, mínimo 1; ordem antiga sem o campo vale 1). Cards, Programação Semanal, CSV e folha impressa somam/mostram a HH total, para bater com a mão de obra real. Ordem gerada de plano nasce com a equipe do plano e 1 técnico, editável depois.
-- A folha impressa traz identificação, escopo, tabela para apontamento manual do técnico com assinatura, encerramento transcrito pelo PCM e assinaturas.
+- Checklist: cada tarefa tem caixa para marcar, registrando quem marcou e quando; a lista de Ordens mostra ☑ feitas/total com barrinha de progresso. Concluir com checklist incompleto avisa quantas tarefas faltam e pede confirmação — não bloqueia de vez (emergência existe), mas fica registrado na ordem (campo de conclusão e nota no serviço executado) quantas de quantas foram marcadas. Ordem antiga com checklist em texto ☐ na descrição é convertida em itens marcáveis ao abrir/salvar, sem duplicar.
+- Assinatura do executante: nome + caixa "Confirmo a execução desta ordem", com data/hora da confirmação, mostrada na folha impressa. Foto na ordem fica para uma próxima etapa: guardar imagem no aparelho pode estourar o espaço do navegador e inchar o backup.
+- A folha impressa traz identificação, escopo, checklist com ☑/☐ e quem marcou, tabela para apontamento manual do técnico com assinatura, encerramento transcrito pelo PCM e assinaturas.
 
 ### Cuidados
 
