@@ -4,7 +4,7 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 
 ## Visão geral
 
-- Fluxo do dia a dia: cadastre os Equipamentos, cadastre os Planos, gere as ordens vencidas, distribua na Programação Semanal, execute e conclua as Ordens, feche os Indicadores e confira o Dashboard. O Mapa de 52 Semanas mostra o ano das preventivas.
+- Fluxo do dia a dia: cadastre os Equipamentos, cadastre os Planos, gere as ordens vencidas, distribua na Programação Semanal, execute e conclua as Ordens dando baixa nos Sobressalentes, feche os Indicadores e confira o Dashboard. O Mapa de 52 Semanas mostra o ano das preventivas.
 - Regra de tempos em todo o sistema: abaixo de 60, minutos (ex.: 49 min); de 60 em diante, horas:minutos (ex.: 17:34 h:min).
 - Os dados ficam salvos neste navegador/aparelho, ligados ao nome do login. O backup completo, em Configurações, é a cópia que leva tudo para outro aparelho.
 - Mecânica é azul e Elétrica é laranja em Planos, Programação Semanal e Mapa de 52 Semanas.
@@ -17,6 +17,7 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 - [Planos de Manutenção](#planos)
 - [Ordens de Manutenção](#ordens)
 - [Programação Semanal](#programacao)
+- [Sobressalentes](#sobressalentes)
 - [Mapa de 52 Semanas](#mapa52)
 - [Indicadores](#indicadores)
 - [Anotações](#anotacoes)
@@ -40,7 +41,7 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 
 ### Regras importantes
 
-- Os dados são separados pelo nome digitado: equipamentos, planos, ordens, programação, anotações e histórico ficam ligados a esse nome neste navegador/aparelho.
+- Os dados são separados pelo nome digitado: equipamentos, planos, ordens, sobressalentes, programação, anotações e histórico ficam ligados a esse nome neste navegador/aparelho.
 - A sessão fica lembrada neste navegador; ao reabrir, o app pode entrar direto.
 - Sair encerra a sessão, mas não apaga os dados salvos.
 
@@ -103,7 +104,7 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 
 ### Como usar
 
-1. Clique em Novo plano e preencha código/nome, equipamento (tag do cadastro ou texto livre), equipe, descrição, FT em dias, HH prevista, data da última manutenção e tarefas/checklist, uma por linha.
+1. Clique em Novo plano e preencha código/nome, equipamento (tag do cadastro ou texto livre), equipe, descrição, FT em dias, HH prevista, data da última manutenção, tarefas/checklist e peças necessárias (uma por linha, código;quantidade), que vão para Materiais da ordem gerada.
 2. Salve e confira a próxima data e o status: vencido, vence hoje, vence em até 7 dias, em dia ou sem data/FT. Os vencidos aparecem primeiro.
 3. No ícone de gerar ordem da linha, crie a ordem preventiva daquele plano.
 4. Ou clique em Gerar vencidos/próximos para gerar de uma vez os vencidos e os que vencem em até 7 dias.
@@ -178,6 +179,32 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 
 - Sem informar técnicos e horas, não há percentual de ocupação. Valor antigo de HH disponível foi convertido para 1 técnico × aquele valor, sem mudar o total.
 - Ordem sem data prevista não entra em nenhum dia: ela fica na faixa do topo até ser remarcada.
+
+## Sobressalentes {#sobressalentes}
+
+**Para que serve:** Controlar as peças críticas e o estoque mínimo, para comprar antes de faltar na preventiva.
+
+### Como usar
+
+1. Clique em Nova peça e preencha código, descrição, unidade, estoque atual, estoque mínimo, local onde está guardada, equipamento(s) ligado(s) por tag, fornecedor e preço estimado. Código e descrição são obrigatórios.
+2. Confira os cards: total de peças, abaixo/no mínimo, zeradas e valor estimado em estoque. Peça abaixo do mínimo fica em âmbar, zerada em vermelho, e as piores aparecem primeiro.
+3. No ícone de movimentar da linha, registre entrada (chegou compra) ou saída (usou na manutenção), com quantidade, motivo e, se quiser, o número da OM. No ícone de histórico, veja todas as movimentações da peça.
+4. Lista de compra imprime/salva em PDF as peças abaixo do mínimo, com a quantidade sugerida para voltar ao dobro do mínimo. Compras CSV baixa a mesma lista; Exportar CSV baixa todas as peças.
+5. Para cadastrar muitas, clique em Importar e cole uma linha por peça: código;descrição;unidade;estoque;mínimo;local. Aceita colar do Excel e colunas extras ;equipamentos;fornecedor;preço;observações.
+6. No plano de manutenção, o campo Peças necessárias (uma por linha, código;quantidade) vai para Materiais/recursos da ordem gerada e para a folha impressa. Ao concluir a ordem, o app pergunta e dá baixa nessas peças no estoque, ligando a saída ao número da OM.
+
+### Regras importantes
+
+- O código da peça é único: repetir um código já cadastrado é bloqueado. Na importação, código que já existe é atualizado, não duplica; linha sem código é ignorada.
+- Status: zerada (estoque zero, vermelho), abaixo do mínimo (âmbar), no mínimo e OK. A quantidade sugerida de compra volta ao dobro do estoque mínimo: ex.: mínimo 2 e estoque 1, comprar 3.
+- Saída maior que o estoque pede confirmação e baixa até zerar, nunca fica negativo. Editar o estoque no cadastro registra ajuste no histórico da peça.
+- A baixa automática na conclusão acontece uma vez por ordem e só para linha de Materiais no formato código;quantidade de peça cadastrada. Se recusar, faça a baixa manual em Sobressalentes, no ícone de movimentar. Texto livre em Materiais não baixa nada.
+- Sobressalentes e movimentações entram no backup completo e chamam o aviso de dados novos.
+
+### Cuidados
+
+- Estoque mínimo zero não gera alerta de compra, só o de zerada. Defina o mínimo das peças críticas.
+- Excluir a peça apaga também o histórico de movimentações dela; as ordens não são afetadas.
 
 ## Mapa de 52 Semanas {#mapa52}
 
@@ -281,8 +308,8 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 
 ### Regras importantes
 
-- O backup completo leva equipamentos, planos, ordens, HH disponível da Programação Semanal, anotações, histórico de indicadores e colunas do Mapa 52 Semanas deste usuário.
-- Aviso de dados novos: ao criar, editar, excluir ou importar equipamentos, planos e ordens, salvar indicadores, remarcar na Programação ou mexer no Mapa, aparece o banner no topo com Fazer backup agora e Lembrar amanhã, sem esperar o prazo do lembrete.
+- O backup completo leva equipamentos, planos, ordens, sobressalentes e movimentações de estoque, HH disponível da Programação Semanal, anotações, histórico de indicadores e colunas do Mapa 52 Semanas deste usuário.
+- Aviso de dados novos: ao criar, editar, excluir ou importar equipamentos, planos, ordens e sobressalentes, movimentar estoque, salvar indicadores, remarcar na Programação ou mexer no Mapa, aparece o banner no topo com Fazer backup agora e Lembrar amanhã, sem esperar o prazo do lembrete.
 - Lembrar amanhã adia o aviso até o dia seguinte; fazer o backup limpa o aviso. O aviso de dados novos aparece mesmo com o lembrete por tempo desligado.
 - Restaurar juntando não duplica equipamento de mesma tag nem plano de mesmo código + equipamento.
 - Exportar todos os dados baixa somente o histórico de indicadores em JSON; para levar tudo, use o backup completo.

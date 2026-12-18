@@ -18,7 +18,7 @@
 <script src="https://unpkg.com/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link rel="stylesheet" href="style.css?v=20261217j">
+<link rel="stylesheet" href="style.css?v=20261217k">
 </head>
 <body>
 
@@ -72,6 +72,7 @@
 <a href="#" class="nav-item" data-page="planos"><i class="fas fa-calendar-check"></i><span>Planos de Manutenção</span></a>
 <a href="#" class="nav-item" data-page="ordens"><i class="fas fa-clipboard-list"></i><span>Ordens de Manutenção</span></a>
 <a href="#" class="nav-item" data-page="programacao"><i class="fas fa-calendar-week"></i><span>Programação Semanal</span></a>
+<a href="#" class="nav-item" data-page="sobressalentes"><i class="fas fa-boxes"></i><span>Sobressalentes</span></a>
 <a href="#" class="nav-item" data-page="mapa52"><i class="fas fa-calendar-alt"></i><span>Mapa 52 Semanas</span></a>
 <a href="#" class="nav-item" data-page="metricas">
 <i class="fas fa-calculator"></i>
@@ -2507,16 +2508,16 @@ print(&#x27;CONTEM: Dashboard gerencial com KPIs de manutenção, gráficos anal
 <h3><i class="fas fa-book-open"></i> Documentação do PCM Pro</h3>
 <p>Como o sistema funciona, tela por tela, para não perder nem esquecer. Atualizada em 17/12/2026.</p>
 <h4>Visão geral</h4>
-<ul class="doc-geral"><li>Fluxo do dia a dia: cadastre os Equipamentos, cadastre os Planos, gere as ordens vencidas, distribua na Programação Semanal, execute e conclua as Ordens, feche os Indicadores e confira o Dashboard. O Mapa de 52 Semanas mostra o ano das preventivas.</li><li>Regra de tempos em todo o sistema: abaixo de 60, minutos (ex.: 49 min); de 60 em diante, horas:minutos (ex.: 17:34 h:min).</li><li>Os dados ficam salvos neste navegador/aparelho, ligados ao nome do login. O backup completo, em Configurações, é a cópia que leva tudo para outro aparelho.</li><li>Mecânica é azul e Elétrica é laranja em Planos, Programação Semanal e Mapa de 52 Semanas.</li></ul>
+<ul class="doc-geral"><li>Fluxo do dia a dia: cadastre os Equipamentos, cadastre os Planos, gere as ordens vencidas, distribua na Programação Semanal, execute e conclua as Ordens dando baixa nos Sobressalentes, feche os Indicadores e confira o Dashboard. O Mapa de 52 Semanas mostra o ano das preventivas.</li><li>Regra de tempos em todo o sistema: abaixo de 60, minutos (ex.: 49 min); de 60 em diante, horas:minutos (ex.: 17:34 h:min).</li><li>Os dados ficam salvos neste navegador/aparelho, ligados ao nome do login. O backup completo, em Configurações, é a cópia que leva tudo para outro aparelho.</li><li>Mecânica é azul e Elétrica é laranja em Planos, Programação Semanal e Mapa de 52 Semanas.</li></ul>
 <label class="doc-busca-label" for="doc-busca">Buscar na documentação</label>
 <input type="search" id="doc-busca" class="form-control doc-busca" placeholder="Ex.: backup, FT, HH, gerar ordem..." oninput="filtrarDocumentacao(this.value)">
 <div id="doc-sem-resultado" class="doc-sem-resultado" style="display:none">Nenhuma tela encontrada para essa busca.</div>
-<nav class="doc-indice" aria-label="Índice da documentação"><a class="doc-chip" href="#doc-login">Login e sessão</a><a class="doc-chip" href="#doc-dashboard">Dashboard</a><a class="doc-chip" href="#doc-equipamentos">Equipamentos</a><a class="doc-chip" href="#doc-planos">Planos de Manutenção</a><a class="doc-chip" href="#doc-ordens">Ordens de Manutenção</a><a class="doc-chip" href="#doc-programacao">Programação Semanal</a><a class="doc-chip" href="#doc-mapa52">Mapa de 52 Semanas</a><a class="doc-chip" href="#doc-indicadores">Indicadores</a><a class="doc-chip" href="#doc-anotacoes">Anotações</a><a class="doc-chip" href="#doc-historico">Histórico</a><a class="doc-chip" href="#doc-config">Configurações</a><a class="doc-chip" href="#doc-documentacao">Documentação</a><a class="doc-chip" href="#doc-agenda">Agenda PCM</a><a class="doc-chip" href="#doc-codigos">Códigos Python</a><a class="doc-chip" href="#doc-dashboard-executivo">Dashboard Executivo</a></nav>
+<nav class="doc-indice" aria-label="Índice da documentação"><a class="doc-chip" href="#doc-login">Login e sessão</a><a class="doc-chip" href="#doc-dashboard">Dashboard</a><a class="doc-chip" href="#doc-equipamentos">Equipamentos</a><a class="doc-chip" href="#doc-planos">Planos de Manutenção</a><a class="doc-chip" href="#doc-ordens">Ordens de Manutenção</a><a class="doc-chip" href="#doc-programacao">Programação Semanal</a><a class="doc-chip" href="#doc-sobressalentes">Sobressalentes</a><a class="doc-chip" href="#doc-mapa52">Mapa de 52 Semanas</a><a class="doc-chip" href="#doc-indicadores">Indicadores</a><a class="doc-chip" href="#doc-anotacoes">Anotações</a><a class="doc-chip" href="#doc-historico">Histórico</a><a class="doc-chip" href="#doc-config">Configurações</a><a class="doc-chip" href="#doc-documentacao">Documentação</a><a class="doc-chip" href="#doc-agenda">Agenda PCM</a><a class="doc-chip" href="#doc-codigos">Códigos Python</a><a class="doc-chip" href="#doc-dashboard-executivo">Dashboard Executivo</a></nav>
 <article class="doc-tela" id="doc-login">
 <h4>Login e sessão</h4>
 <p class="doc-serve"><strong>Para que serve:</strong> Entrar no PCM Pro e abrir os dados do nome informado.</p>
 <h5>Como usar</h5><ol><li>Digite seu nome.</li><li>Digite a senha mostrada na própria tela de login, por enquanto.</li><li>Clique em Entrar.</li><li>Para sair, use o botão Sair no fim do menu e confirme.</li></ol>
-<h5>Regras importantes</h5><ul><li>Os dados são separados pelo nome digitado: equipamentos, planos, ordens, programação, anotações e histórico ficam ligados a esse nome neste navegador/aparelho.</li><li>A sessão fica lembrada neste navegador; ao reabrir, o app pode entrar direto.</li><li>Sair encerra a sessão, mas não apaga os dados salvos.</li></ul>
+<h5>Regras importantes</h5><ul><li>Os dados são separados pelo nome digitado: equipamentos, planos, ordens, sobressalentes, programação, anotações e histórico ficam ligados a esse nome neste navegador/aparelho.</li><li>A sessão fica lembrada neste navegador; ao reabrir, o app pode entrar direto.</li><li>Sair encerra a sessão, mas não apaga os dados salvos.</li></ul>
 <h5>Cuidados</h5><ul><li>Use sempre o mesmo nome, com a mesma grafia. Outro nome abre outra base, aparentemente vazia.</li><li>A senha demo visível é provisória e não protege os dados de quem tem acesso ao aparelho.</li></ul>
 </article><article class="doc-tela" id="doc-dashboard">
 <h4>Dashboard</h4>
@@ -2533,7 +2534,7 @@ print(&#x27;CONTEM: Dashboard gerencial com KPIs de manutenção, gráficos anal
 </article><article class="doc-tela" id="doc-planos">
 <h4>Planos de Manutenção</h4>
 <p class="doc-serve"><strong>Para que serve:</strong> Guardar cada preventiva com FT e gerar a ordem quando ela vence: o Mapa mostra, o Plano gera a ordem.</p>
-<h5>Como usar</h5><ol><li>Clique em Novo plano e preencha código/nome, equipamento (tag do cadastro ou texto livre), equipe, descrição, FT em dias, HH prevista, data da última manutenção e tarefas/checklist, uma por linha.</li><li>Salve e confira a próxima data e o status: vencido, vence hoje, vence em até 7 dias, em dia ou sem data/FT. Os vencidos aparecem primeiro.</li><li>No ícone de gerar ordem da linha, crie a ordem preventiva daquele plano.</li><li>Ou clique em Gerar vencidos/próximos para gerar de uma vez os vencidos e os que vencem em até 7 dias.</li><li>Para importar, clique em Importar e cole coluna por coluna, no padrão do Mapa: Manutenção/Plano, Equipamento, Descrição, FT, Equipe e Data da última manutenção.</li><li>Enviar ao Mapa 52 preenche as colunas do Mapa com os planos cadastrados. Exportar CSV baixa os planos com próxima data e status.</li></ol>
+<h5>Como usar</h5><ol><li>Clique em Novo plano e preencha código/nome, equipamento (tag do cadastro ou texto livre), equipe, descrição, FT em dias, HH prevista, data da última manutenção, tarefas/checklist e peças necessárias (uma por linha, código;quantidade), que vão para Materiais da ordem gerada.</li><li>Salve e confira a próxima data e o status: vencido, vence hoje, vence em até 7 dias, em dia ou sem data/FT. Os vencidos aparecem primeiro.</li><li>No ícone de gerar ordem da linha, crie a ordem preventiva daquele plano.</li><li>Ou clique em Gerar vencidos/próximos para gerar de uma vez os vencidos e os que vencem em até 7 dias.</li><li>Para importar, clique em Importar e cole coluna por coluna, no padrão do Mapa: Manutenção/Plano, Equipamento, Descrição, FT, Equipe e Data da última manutenção.</li><li>Enviar ao Mapa 52 preenche as colunas do Mapa com os planos cadastrados. Exportar CSV baixa os planos com próxima data e status.</li></ol>
 <h5>Regras importantes</h5><ul><li>Quem manda na periodicidade é o FT, em dias: próxima data = data da última manutenção + FT, mesmo se o nome do plano diz “quinzenal”.</li><li>Mecânica é azul e Elétrica é laranja.</li><li>Gerar ordem não duplica: se já existe ordem aberta do mesmo plano para a mesma data prevista, o app avisa e não cria outra, inclusive no lote.</li><li>A ordem gerada nasce Preventiva, Planejada, com equipamento, área, checklist marcável (as tarefas do plano), HH prevista, data prevista e equipe preenchidos; prioridade Alta se o plano está vencido ou o equipamento é de criticidade alta.</li><li>Ao concluir/encerrar a ordem gerada, a data da última manutenção do plano anda para a data de término da ordem e a próxima data recalcula sozinha.</li><li>Mesmo código + mesmo equipamento não cadastra duas vezes; na importação, esse plano é atualizado e linha sem código, equipamento ou FT é ignorada.</li></ul>
 <h5>Cuidados</h5><ul><li>Plano sem data da última manutenção ou sem FT fica “Sem data/FT” e não gera ordem.</li><li>Enviar ao Mapa substitui as colunas atuais do Mapa, com confirmação se já houver algo colado.</li></ul>
 </article><article class="doc-tela" id="doc-ordens">
@@ -2548,6 +2549,12 @@ print(&#x27;CONTEM: Dashboard gerencial com KPIs de manutenção, gráficos anal
 <h5>Como usar</h5><ol><li>Abra a tela e escolha Semana anterior, Esta semana ou Próxima semana. A semana vai de segunda a domingo.</li><li>No topo, informe o padrão de cada equipe: quantidade de técnicos × horas por técnico (ex.: 4 mecânicos × 8h = 32:00 h:min disponíveis por dia). Num dia com férias, afastamento ou saída, ajuste técnicos/horas direto no cartão do dia — só aquele dia muda, e o selo mostra “valor do dia” em vez de “padrão”, com botão para voltar ao padrão.</li><li>Confira a barra e o percentual de ocupação de cada dia/equipe e os cards da semana.</li><li>Remarque uma ordem pelas setinhas de dia anterior/seguinte ou escolhendo outra data no cartão dela.</li><li>Ordens vencidas, sem data prevista ou de semanas anteriores ficam na faixa do topo: traga para a semana pelo botão ou remarque na data ao lado.</li><li>Filtre por equipe e por tipo (Preventiva/Corretiva). Imprimir / PDF gera a semana por equipe em A4 paisagem; Exportar CSV baixa a programação.</li></ol>
 <h5>Regras importantes</h5><ul><li>As ordens abertas entram sozinhas pela data prevista: preventivas geradas pelos planos e corretivas abertas, sem redigitar. Concluída, Encerrada e Cancelada ficam fora.</li><li>Mecânica é azul, Elétrica é laranja. A equipe vem do campo Responsável/equipe da ordem; em ordem de plano sem equipe reconhecível, vale a equipe do plano; o resto cai em Sem equipe.</li><li>A HH programada de cada ordem é a HH total dela (tempo × técnicos da ordem). A HH disponível de cada dia/equipe é técnicos × horas por técnico daquele dia; a ocupação, a barra, o dia estourado/apertado e os cards da semana usam esse total real de mão de obra. Ocupação de 85% a 100% é dia apertado (âmbar); acima de 100% é dia estourado (vermelho).</li><li>Remarcar muda a data prevista da ordem de verdade; ordem Aberta ou Planejada vira Programada.</li><li>Os filtros valem também para os cards, a faixa, o PDF e o CSV.</li></ul>
 <h5>Cuidados</h5><ul><li>Sem informar técnicos e horas, não há percentual de ocupação. Valor antigo de HH disponível foi convertido para 1 técnico × aquele valor, sem mudar o total.</li><li>Ordem sem data prevista não entra em nenhum dia: ela fica na faixa do topo até ser remarcada.</li></ul>
+</article><article class="doc-tela" id="doc-sobressalentes">
+<h4>Sobressalentes</h4>
+<p class="doc-serve"><strong>Para que serve:</strong> Controlar as peças críticas e o estoque mínimo, para comprar antes de faltar na preventiva.</p>
+<h5>Como usar</h5><ol><li>Clique em Nova peça e preencha código, descrição, unidade, estoque atual, estoque mínimo, local onde está guardada, equipamento(s) ligado(s) por tag, fornecedor e preço estimado. Código e descrição são obrigatórios.</li><li>Confira os cards: total de peças, abaixo/no mínimo, zeradas e valor estimado em estoque. Peça abaixo do mínimo fica em âmbar, zerada em vermelho, e as piores aparecem primeiro.</li><li>No ícone de movimentar da linha, registre entrada (chegou compra) ou saída (usou na manutenção), com quantidade, motivo e, se quiser, o número da OM. No ícone de histórico, veja todas as movimentações da peça.</li><li>Lista de compra imprime/salva em PDF as peças abaixo do mínimo, com a quantidade sugerida para voltar ao dobro do mínimo. Compras CSV baixa a mesma lista; Exportar CSV baixa todas as peças.</li><li>Para cadastrar muitas, clique em Importar e cole uma linha por peça: código;descrição;unidade;estoque;mínimo;local. Aceita colar do Excel e colunas extras ;equipamentos;fornecedor;preço;observações.</li><li>No plano de manutenção, o campo Peças necessárias (uma por linha, código;quantidade) vai para Materiais/recursos da ordem gerada e para a folha impressa. Ao concluir a ordem, o app pergunta e dá baixa nessas peças no estoque, ligando a saída ao número da OM.</li></ol>
+<h5>Regras importantes</h5><ul><li>O código da peça é único: repetir um código já cadastrado é bloqueado. Na importação, código que já existe é atualizado, não duplica; linha sem código é ignorada.</li><li>Status: zerada (estoque zero, vermelho), abaixo do mínimo (âmbar), no mínimo e OK. A quantidade sugerida de compra volta ao dobro do estoque mínimo: ex.: mínimo 2 e estoque 1, comprar 3.</li><li>Saída maior que o estoque pede confirmação e baixa até zerar, nunca fica negativo. Editar o estoque no cadastro registra ajuste no histórico da peça.</li><li>A baixa automática na conclusão acontece uma vez por ordem e só para linha de Materiais no formato código;quantidade de peça cadastrada. Se recusar, faça a baixa manual em Sobressalentes, no ícone de movimentar. Texto livre em Materiais não baixa nada.</li><li>Sobressalentes e movimentações entram no backup completo e chamam o aviso de dados novos.</li></ul>
+<h5>Cuidados</h5><ul><li>Estoque mínimo zero não gera alerta de compra, só o de zerada. Defina o mínimo das peças críticas.</li><li>Excluir a peça apaga também o histórico de movimentações dela; as ordens não são afetadas.</li></ul>
 </article><article class="doc-tela" id="doc-mapa52">
 <h4>Mapa de 52 Semanas</h4>
 <p class="doc-serve"><strong>Para que serve:</strong> Mostrar o ano inteiro das preventivas, semana a semana, e gerar o PDF por equipe.</p>
@@ -2576,7 +2583,7 @@ print(&#x27;CONTEM: Dashboard gerencial com KPIs de manutenção, gráficos anal
 <h4>Configurações</h4>
 <p class="doc-serve"><strong>Para que serve:</strong> Ver o usuário, cuidar do backup completo e limpar dados quando necessário.</p>
 <h5>Como usar</h5><ol><li>Confira o Usuário Atual e os totais de registros e anotações.</li><li>Em Backup completo, escolha o lembrete por tempo: 1 dia, 7 dias, 15 dias ou Desligado. O padrão é 7 dias.</li><li>Clique em Fazer backup agora para baixar o arquivo backup-pcm-AAAA-MM-DD.json e guarde fora do aparelho.</li><li>Para voltar os dados, clique em Restaurar backup, escolha o arquivo JSON e decida: JUNTAR com os dados atuais ou Substituir todos.</li></ol>
-<h5>Regras importantes</h5><ul><li>O backup completo leva equipamentos, planos, ordens, HH disponível da Programação Semanal, anotações, histórico de indicadores e colunas do Mapa 52 Semanas deste usuário.</li><li>Aviso de dados novos: ao criar, editar, excluir ou importar equipamentos, planos e ordens, salvar indicadores, remarcar na Programação ou mexer no Mapa, aparece o banner no topo com Fazer backup agora e Lembrar amanhã, sem esperar o prazo do lembrete.</li><li>Lembrar amanhã adia o aviso até o dia seguinte; fazer o backup limpa o aviso. O aviso de dados novos aparece mesmo com o lembrete por tempo desligado.</li><li>Restaurar juntando não duplica equipamento de mesma tag nem plano de mesmo código + equipamento.</li><li>Exportar todos os dados baixa somente o histórico de indicadores em JSON; para levar tudo, use o backup completo.</li></ul>
+<h5>Regras importantes</h5><ul><li>O backup completo leva equipamentos, planos, ordens, sobressalentes e movimentações de estoque, HH disponível da Programação Semanal, anotações, histórico de indicadores e colunas do Mapa 52 Semanas deste usuário.</li><li>Aviso de dados novos: ao criar, editar, excluir ou importar equipamentos, planos, ordens e sobressalentes, movimentar estoque, salvar indicadores, remarcar na Programação ou mexer no Mapa, aparece o banner no topo com Fazer backup agora e Lembrar amanhã, sem esperar o prazo do lembrete.</li><li>Lembrar amanhã adia o aviso até o dia seguinte; fazer o backup limpa o aviso. O aviso de dados novos aparece mesmo com o lembrete por tempo desligado.</li><li>Restaurar juntando não duplica equipamento de mesma tag nem plano de mesmo código + equipamento.</li><li>Exportar todos os dados baixa somente o histórico de indicadores em JSON; para levar tudo, use o backup completo.</li></ul>
 <h5>Cuidados</h5><ul><li>Os dados ficam só neste navegador/aparelho: limpar dados do navegador, desinstalar apagando os dados ou trocar de aparelho sem backup apaga tudo.</li><li>Limpar todo o histórico e Limpar todas as anotações não têm volta pelo app. Faça backup antes.</li></ul>
 </article><article class="doc-tela" id="doc-documentacao">
 <h4>Documentação</h4>
@@ -2715,6 +2722,29 @@ print(&#x27;CONTEM: Dashboard gerencial com KPIs de manutenção, gráficos anal
   </div>
 </div>
 
+<div id="page-sobressalentes" class="page">
+  <div class="om-header">
+    <div><span class="om-kicker">ALMOXARIFADO DO PCM</span><h2>Sobressalentes</h2><p>Peças críticas com estoque mínimo: abaixo do mínimo avisa em âmbar, zerada em vermelho, antes de faltar na preventiva.</p></div>
+    <div class="om-actions"><button class="btn btn-outline-light" onclick="imprimirListaCompra()"><i class="fas fa-print"></i> Lista de compra</button><button class="btn btn-outline-light" onclick="exportarListaCompraCSV()"><i class="fas fa-shopping-cart"></i> Compras CSV</button><button class="btn btn-outline-light" onclick="exportarPecasCSV()"><i class="fas fa-file-csv"></i> Exportar CSV</button><button class="btn btn-outline-light" onclick="abrirImportarPecas()"><i class="fas fa-file-import"></i> Importar</button><button class="btn btn-primary" onclick="novaPeca()"><i class="fas fa-plus"></i> Nova peça</button></div>
+  </div>
+  <div class="om-stats">
+    <div class="om-stat"><span>Peças cadastradas</span><strong id="sb-total">0</strong></div>
+    <div class="om-stat"><span>Abaixo / no mínimo</span><strong id="sb-total-abaixo">0</strong></div>
+    <div class="om-stat"><span>Zeradas</span><strong id="sb-total-zeradas">0</strong></div>
+    <div class="om-stat"><span>Valor estimado em estoque</span><strong id="sb-valor-estoque">—</strong></div>
+  </div>
+  <div class="form-section">
+    <div class="om-filtros">
+      <input id="sb-busca" class="form-control" placeholder="Buscar por código, descrição, local, equipamento ou fornecedor..." oninput="renderizarSobressalentes()">
+      <select id="sb-filtro-status" class="form-control" onchange="renderizarSobressalentes()"><option value="">Todas as peças</option><option value="abaixo">Abaixo do mínimo</option><option value="zerada">Zeradas</option><option value="ok">Em dia (OK)</option></select>
+    </div>
+    <div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Código</th><th>Peça</th><th>Estoque</th><th>Local</th><th>Preço est.</th><th>Status</th><th>Ações</th></tr></thead><tbody id="sb-tabela"><tr><td colspan="8" class="text-center text-muted">Nenhuma peça cadastrada.</td></tr></tbody></table></div>
+    <p class="text-muted mt-2"><small>Quantidade sugerida de compra: voltar ao <strong>dobro do estoque mínimo</strong>. Entrada/saída no ícone de movimentar; saída pode ser ligada ao número da OM.</small></p>
+  </div>
+  <div id="sb-form-area"></div>
+  <div id="sb-detalhe-area"></div>
+</div>
+
 <div id="page-config" class="page">
 <div class="config-card">
 <h3><i class="fas fa-user-circle"></i> Usuário Atual</h3>
@@ -2735,7 +2765,7 @@ print(&#x27;CONTEM: Dashboard gerencial com KPIs de manutenção, gráficos anal
 <button onclick="fazerBackupCompleto()" class="btn btn-success w-100">Fazer backup agora</button>
 <button onclick="document.getElementById('backup-arquivo').click()" class="btn btn-secondary w-100 mt-2">Restaurar backup</button>
 <input type="file" id="backup-arquivo" accept=".json,application/json" class="d-none" onchange="restaurarBackupCompleto(event)">
-<p class="text-muted mt-2"><small>O backup inclui equipamentos, planos de manutenção, ordens de manutenção, a HH disponível da Programação Semanal, anotações, histórico de indicadores e as colunas do Mapa 52 Semanas deste usuário.</small></p>
+<p class="text-muted mt-2"><small>O backup inclui equipamentos, planos de manutenção, ordens de manutenção, sobressalentes e movimentações de estoque, a HH disponível da Programação Semanal, anotações, histórico de indicadores e as colunas do Mapa 52 Semanas deste usuário.</small></p>
 <button onclick="exportarHistorico()" class="btn btn-primary w-100">Exportar todos os dados</button>
 <button onclick="atualizarInformacoes()" class="btn btn-danger w-100 mt-2">Limpar todo o histórico</button>
 <hr>
@@ -2748,7 +2778,7 @@ print(&#x27;CONTEM: Dashboard gerencial com KPIs de manutenção, gráficos anal
 </main>
 </div>
 
-<script src="script.js?v=20261217j"></script>
-<script src="pwa.js?v=20261217j"></script>
+<script src="script.js?v=20261217k"></script>
+<script src="pwa.js?v=20261217k"></script>
 </body>
 </html>

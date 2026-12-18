@@ -309,6 +309,7 @@ if (pageId === 'ordens') renderizarOrdens();
 if (pageId === 'equipamentos') renderizarEquipamentos();
 if (pageId === 'planos') renderizarPlanos();
 if (pageId === 'programacao') renderizarProgramacao();
+if (pageId === 'sobressalentes') renderizarSobressalentes();
 }
 
 function formatarHorasMinutos(minutos) {
@@ -1269,6 +1270,7 @@ function novoPlano(id=null){
   <div><label>Tempo estimado — HH prevista (horas)</label><input class="form-control" name="hhPrevista" type="number" min="0" step="0.01" value="${v('hhPrevista')}" placeholder="Ex.: 2,5"></div>
   <div><label>Data da última manutenção</label><input class="form-control" name="ultimaData" type="date" value="${v('ultimaData')}"></div>
   <div class="om-span-2"><label>Tarefas / checklist (uma por linha)</label><textarea class="form-control" name="tarefas" maxlength="3000" placeholder="Verificar nível de óleo&#10;Inspecionar correias&#10;Limpar e lubrificar">${v('tarefas')}</textarea></div>
+  <div class="om-span-2"><label>Peças necessárias / sobressalentes (uma por linha: código;quantidade)</label><textarea class="form-control" name="pecasNecessarias" maxlength="2000" placeholder="ROL-6205;2&#10;OLEO-68;5">${v('pecasNecessarias')}</textarea><small class="text-muted">Código de peça cadastrada em Sobressalentes vai para Materiais da ordem gerada e, ao concluir, o app pergunta e dá baixa no estoque. Texto livre também pode, mas não baixa automático.</small></div>
   </div><div class="om-actions"><button class="btn btn-primary" type="submit"><i class="fas fa-save"></i> Salvar plano</button><button class="btn btn-outline-light" type="button" onclick="fecharFormPlano()">Cancelar</button></div></form></section>`;
   area.scrollIntoView({behavior:'smooth',block:'start'});
   area.querySelector('input[name="codigo"]')?.focus();
@@ -1280,6 +1282,7 @@ function salvarPlano(event,id){
   dados.equipamento=String(dados.equipamento||'').trim();
   dados.descricao=String(dados.descricao||'').trim();
   dados.tarefas=String(dados.tarefas||'').trim();
+  dados.pecasNecessarias=String(dados.pecasNecessarias||'').trim();
   dados.equipe=equipeValidaPlano(dados.equipe);
   dados.ft=parseInt(dados.ft,10);
   dados.hhPrevista=Number(String(dados.hhPrevista||'0').replace(',','.'))||0;
@@ -1339,7 +1342,7 @@ function montarOrdemDoPlano(plano,ordens){
     falha:`Manutenção preventiva programada (FT de ${plano.ft} dias). Última manutenção: ${dataBRPlano(plano.ultimaData)}.`,
     checklist:tarefas.map(t=>novoItemChecklist(t)),
     assinaturaExecutante:'',assinaturaConfirmada:false,assinaturaConfirmadaEm:'',
-    materiais:'',observacaoAtividade:'',tecnicoNome:'',tecnicoChapa:'',
+    materiais:textoMateriaisDoPlano(plano),observacaoAtividade:'',tecnicoNome:'',tecnicoChapa:'',
     dataHoraInicio:'',dataHoraFim:'',execucao:'',
     planoId:plano.id,planoCodigo:plano.codigo,planoDataPrevista:proximaISO,
     criadaEm:agora,atualizadaEm:agora
@@ -1436,7 +1439,7 @@ function importarPlanos(){
       atualizados++;
     }else{
       const novo={id:`pl_${Date.now()}_${Math.random().toString(36).slice(2,8)}_${novos}`,
-        ...dados,tarefas:'',hhPrevista:0,criadaEm:agora,atualizadaEm:agora};
+        ...dados,tarefas:'',pecasNecessarias:'',hhPrevista:0,criadaEm:agora,atualizadaEm:agora};
       lista.unshift(novo);
       porChave.set(normalizarTextoEq(codigo)+'|'+normalizarTextoEq(equipamento),novo);
       novos++;
@@ -1455,9 +1458,10 @@ function exportarPlanosCSV(){
     const st=planoStatus(p);
     return [p.codigo,p.equipamento,p.descricao,p.ft,equipeValidaPlano(p.equipe),p.hhPrevista||0,
       p.ultimaData||'',st.proxima?dataLocalISO(st.proxima):'',st.rotulo,
-      String(p.tarefas||'').split(/\r?\n/).map(t=>t.trim()).filter(Boolean).join(' | ')];
+      String(p.tarefas||'').split(/\r?\n/).map(t=>t.trim()).filter(Boolean).join(' | '),
+      String(p.pecasNecessarias||'').split(/\r?\n/).map(t=>t.trim()).filter(Boolean).join(' | ')];
   });
-  const cab=['codigo','equipamento','descricao','ft_dias','equipe','hh_prevista','ultima_manutencao','proxima_manutencao','status','tarefas'];
+  const cab=['codigo','equipamento','descricao','ft_dias','equipe','hh_prevista','ultima_manutencao','proxima_manutencao','status','tarefas','pecas_necessarias'];
   const csv='\uFEFF'+[cab.join(';'),...linhas.map(l=>l.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';'))].join('\r\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
   const url=URL.createObjectURL(blob);
@@ -1487,6 +1491,364 @@ function enviarPlanosAoMapa(){
   alternarPagina('mapa52');
   alert(`${lista.length} plano(s) enviados ao Mapa 52 Semanas. Clique em Gerar mapa para conferir.`);
 }
+
+// ==================== SOBRESSALENTES / ESTOQUE SIMPLES ====================
+// Peças críticas com estoque mínimo: abaixo do mínimo avisa em âmbar,
+// zerada em vermelho, e a lista de compra sugere voltar ao dobro do mínimo.
+function chaveSobressalentes(){ return `pcm_sobressalentes_${usuarioAtual}`; }
+function lerSobressalentes(){ return lerListaLocalStorage(chaveSobressalentes()); }
+function salvarSobressalentes(lista){ const ok=salvarLocalStorage(chaveSobressalentes(), lista); if(ok)marcarDadosAlterados('sobressalentes'); return ok; }
+function chaveMovEstoque(){ return `pcm_movimentacoes_estoque_${usuarioAtual}`; }
+function lerMovEstoque(){ return lerListaLocalStorage(chaveMovEstoque()); }
+function salvarMovEstoque(lista){ const ok=salvarLocalStorage(chaveMovEstoque(), lista); if(ok)marcarDadosAlterados('sobressalentes'); return ok; }
+function numEstoque(v){ const n=Number(String(v??'').replace(',','.')); return Number.isFinite(n)?n:0; }
+function fmtQtdEstoque(v){ return numEstoque(v).toLocaleString('pt-BR',{maximumFractionDigits:2}); }
+function fmtPrecoEstoque(v){ return numEstoque(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
+function statusPeca(p){
+  const est=numEstoque(p.estoque), min=numEstoque(p.minimo);
+  if(est<=0) return {classe:'zerada',rotulo:'Zerada'};
+  if(min>0&&est<min) return {classe:'abaixo',rotulo:'Abaixo do mínimo'};
+  if(min>0&&est===min) return {classe:'nomínimo',rotulo:'No mínimo'};
+  return {classe:'ok',rotulo:'OK'};
+}
+function qtdSugeridaCompra(p){
+  const est=numEstoque(p.estoque), min=numEstoque(p.minimo);
+  if(est>0&&(min<=0||est>=min)) return 0;
+  // Sugestão: comprar para voltar ao dobro do estoque mínimo.
+  if(min>0) return Math.max(0, min*2-est);
+  return 1;
+}
+function pecasParaComprar(){ return lerSobressalentes().filter(p=>qtdSugeridaCompra(p)>0)
+  .sort((a,b)=>numEstoque(a.estoque)-numEstoque(b.estoque)||String(a.codigo||'').localeCompare(String(b.codigo||''),'pt-BR',{numeric:true})); }
+function renderizarSobressalentes(){
+  const lista=lerSobressalentes();
+  const busca=normalizarTextoEq(document.getElementById('sb-busca')?.value||'');
+  const filtro=document.getElementById('sb-filtro-status')?.value||'';
+  const setTxt=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
+  setTxt('sb-total',lista.length);
+  setTxt('sb-total-abaixo',lista.filter(p=>statusPeca(p).classe==='abaixo'||statusPeca(p).classe==='nomínimo').length);
+  setTxt('sb-total-zeradas',lista.filter(p=>statusPeca(p).classe==='zerada').length);
+  const valor=lista.reduce((s,p)=>s+numEstoque(p.estoque)*numEstoque(p.preco),0);
+  setTxt('sb-valor-estoque',valor>0?fmtPrecoEstoque(valor):'—');
+  const ordemClasse={zerada:0,abaixo:1,'nomínimo':2,ok:3};
+  const filtradas=lista.map(p=>({p,st:statusPeca(p)}))
+    .filter(({p,st})=>(!filtro||st.classe===filtro||(filtro==='abaixo'&&st.classe==='nomínimo'))
+      &&(!busca||[p.codigo,p.descricao,p.local,p.equipamentos,p.fornecedor].some(x=>normalizarTextoEq(x).includes(busca))))
+    .sort((a,b)=>ordemClasse[a.st.classe]-ordemClasse[b.st.classe]
+      ||String(a.p.codigo||'').localeCompare(String(b.p.codigo||''),'pt-BR',{numeric:true}));
+  const tbody=document.getElementById('sb-tabela');
+  if(!tbody) return;
+  if(!filtradas.length){
+    tbody.innerHTML=`<tr><td colspan="8" class="om-empty">${lista.length?'Nenhuma peça encontrada para os filtros selecionados.':'Nenhuma peça cadastrada. Clique em “Nova peça” ou importe a lista do almoxarifado.'}</td></tr>`;
+    return;
+  }
+  tbody.innerHTML=filtradas.map(({p,st})=>{
+    const sugerida=qtdSugeridaCompra(p);
+    return `<tr class="sb-linha ${st.classe}">
+    <td><span class="eq-tag">${escapeHtml(p.codigo)}</span></td>
+    <td>${escapeHtml(p.descricao||'—')}${p.equipamentos?`<br><small class="text-muted">Equip.: ${escapeHtml(p.equipamentos)}</small>`:''}${p.fornecedor?`<br><small class="text-muted">${escapeHtml(p.fornecedor)}</small>`:''}</td>
+    <td><strong class="sb-estoque ${st.classe}">${escapeHtml(fmtQtdEstoque(p.estoque))}</strong> ${escapeHtml(p.unidade||'un')}<br><small class="text-muted">mín. ${escapeHtml(fmtQtdEstoque(p.minimo))}</small></td>
+    <td>${escapeHtml(p.local||'—')}</td>
+    <td>${numEstoque(p.preco)>0?escapeHtml(fmtPrecoEstoque(p.preco)):'—'}</td>
+    <td><span class="sb-status ${st.classe}">${escapeHtml(st.rotulo)}</span>${sugerida>0?`<br><small class="sb-comprar">Comprar ${escapeHtml(fmtQtdEstoque(sugerida))} ${escapeHtml(p.unidade||'un')}</small>`:''}</td>
+    <td><button class="om-icon-btn" title="Entrada / saída de estoque" onclick="abrirMovimentacaoPeca('${p.id}')"><i class="fas fa-exchange-alt"></i></button><button class="om-icon-btn" title="Histórico de movimentações" onclick="abrirHistoricoPeca('${p.id}')"><i class="fas fa-history"></i></button><button class="om-icon-btn" title="Editar" onclick="novaPeca('${p.id}')"><i class="fas fa-edit"></i></button><button class="om-icon-btn" title="Excluir" onclick="excluirPeca('${p.id}')"><i class="fas fa-trash"></i></button></td>
+  </tr>`;}).join('');
+}
+function novaPeca(id=null){
+  const area=document.getElementById('sb-form-area');
+  const atual=id?lerSobressalentes().find(p=>p.id===id):null;
+  const v=(k)=>escapeHtml(atual?.[k]??'');
+  const opcoesEq=lerEquipamentos().map(e=>`<option value="${escapeHtml(e.tag)}">${escapeHtml(e.tag)}${e.nome?' — '+escapeHtml(e.nome):''}</option>`).join('');
+  area.innerHTML=`<section class="om-form" id="sb-editor"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><h3><i class="fas fa-boxes"></i> ${atual?'Editar peça':'Nova peça sobressalente'}</h3><button class="btn btn-sm btn-outline-light" onclick="fecharFormPeca()">Fechar</button></div>
+  <form id="form-sb" onsubmit="salvarPeca(event, ${atual?`'${atual.id}'`:'null'})"><div class="om-form-grid">
+  <div><label>Código *</label><input class="form-control" name="codigo" value="${v('codigo')}" required maxlength="60" placeholder="Ex.: ROL-6205"></div>
+  <div class="om-span-2"><label>Descrição *</label><input class="form-control" name="descricao" value="${v('descricao')}" required maxlength="200" placeholder="Ex.: Rolamento 6205 ZZ"></div>
+  <div><label>Unidade</label><input class="form-control" name="unidade" value="${v('unidade')||'un'}" maxlength="20" placeholder="un, kg, L, m..."></div>
+  <div><label>Estoque atual</label><input class="form-control" name="estoque" type="number" min="0" step="any" value="${v('estoque')}" placeholder="0"></div>
+  <div><label>Estoque mínimo</label><input class="form-control" name="minimo" type="number" min="0" step="any" value="${v('minimo')}" placeholder="Ex.: 2"></div>
+  <div><label>Local onde está guardada</label><input class="form-control" name="local" value="${v('local')}" maxlength="120" placeholder="Ex.: Almoxarifado, prateleira B3"></div>
+  <div><label>Equipamento(s) ligado(s) — tags</label><input class="form-control" name="equipamentos" value="${v('equipamentos')}" maxlength="200" list="sb-equipamentos" placeholder="Ex.: PR-01, CM-02"><datalist id="sb-equipamentos">${opcoesEq}</datalist></div>
+  <div><label>Fornecedor (opcional)</label><input class="form-control" name="fornecedor" value="${v('fornecedor')}" maxlength="120"></div>
+  <div><label>Preço estimado R$ (opcional)</label><input class="form-control" name="preco" type="number" min="0" step="0.01" value="${v('preco')}" placeholder="0,00"></div>
+  <div class="om-span-2"><label>Observações</label><textarea class="form-control" name="observacoes" maxlength="1500" placeholder="Marca, medida, prazo de compra...">${v('observacoes')}</textarea></div>
+  </div><div class="om-actions"><button class="btn btn-primary" type="submit"><i class="fas fa-save"></i> Salvar peça</button><button class="btn btn-outline-light" type="button" onclick="fecharFormPeca()">Cancelar</button></div></form></section>`;
+  area.scrollIntoView({behavior:'smooth',block:'start'});
+  area.querySelector('input[name="codigo"]')?.focus();
+}
+function registrarMovEstoque(peca,tipo,quantidade,motivo,om){
+  const movs=lerMovEstoque();
+  movs.unshift({id:`mov_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,
+    pecaId:peca.id,codigo:peca.codigo,tipo,quantidade:numEstoque(quantidade),
+    motivo:String(motivo||'').trim(),om:String(om||'').trim(),
+    data:dataLocalISO(),criadaEm:new Date().toISOString()});
+  return salvarMovEstoque(movs);
+}
+function salvarPeca(event,id){
+  event.preventDefault();
+  const dados=Object.fromEntries(new FormData(event.target).entries());
+  dados.codigo=String(dados.codigo||'').trim();
+  dados.descricao=String(dados.descricao||'').trim();
+  if(!dados.codigo||!dados.descricao){alert('Informe o código e a descrição da peça.');return;}
+  ['unidade','local','equipamentos','fornecedor','observacoes'].forEach(k=>{dados[k]=String(dados[k]||'').trim();});
+  if(!dados.unidade)dados.unidade='un';
+  dados.estoque=numEstoque(dados.estoque);
+  dados.minimo=numEstoque(dados.minimo);
+  dados.preco=numEstoque(dados.preco);
+  if(dados.estoque<0||dados.minimo<0||dados.preco<0){alert('Estoque, mínimo e preço não podem ser negativos.');return;}
+  const lista=lerSobressalentes();
+  const duplicada=lista.find(p=>normalizarTextoEq(p.codigo)===normalizarTextoEq(dados.codigo)&&p.id!==id);
+  if(duplicada){alert(`Já existe uma peça com o código “${duplicada.codigo}”. O código precisa ser único.`);return;}
+  const agora=new Date().toISOString();
+  let pecaSalva=null, estoqueAnterior=null;
+  if(id){
+    const i=lista.findIndex(p=>p.id===id);
+    if(i<0){alert('Peça não encontrada.');return;}
+    estoqueAnterior=numEstoque(lista[i].estoque);
+    lista[i]={...lista[i],...dados,atualizadaEm:agora};
+    pecaSalva=lista[i];
+  }else{
+    pecaSalva={id:`sb_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,...dados,criadaEm:agora,atualizadaEm:agora};
+    lista.unshift(pecaSalva);
+  }
+  if(salvarSobressalentes(lista)){
+    if(id&&estoqueAnterior!==null&&estoqueAnterior!==dados.estoque){
+      registrarMovEstoque(pecaSalva,'ajuste',dados.estoque-estoqueAnterior,`Ajuste no cadastro: de ${fmtQtdEstoque(estoqueAnterior)} para ${fmtQtdEstoque(dados.estoque)} ${dados.unidade}`,'');
+    }else if(!id&&dados.estoque>0){
+      registrarMovEstoque(pecaSalva,'entrada',dados.estoque,'Estoque inicial no cadastro','');
+    }
+    fecharFormPeca();renderizarSobressalentes();
+    alert(id?'Peça atualizada com sucesso.':'Peça cadastrada com sucesso.');
+  }
+}
+function fecharFormPeca(){document.getElementById('sb-form-area').innerHTML='';}
+function excluirPeca(id){
+  const peca=lerSobressalentes().find(p=>p.id===id);
+  if(!peca) return;
+  const nMov=lerMovEstoque().filter(m=>m.pecaId===id).length;
+  if(!confirm(`Excluir a peça ${peca.codigo} — ${peca.descricao}?\n\nO histórico de movimentações (${nMov}) também será excluído. As ordens não são afetadas.`)) return;
+  if(salvarSobressalentes(lerSobressalentes().filter(p=>p.id!==id))){
+    salvarMovEstoque(lerMovEstoque().filter(m=>m.pecaId!==id));
+    document.getElementById('sb-detalhe-area').innerHTML='';
+    renderizarSobressalentes();
+  }
+}
+function abrirMovimentacaoPeca(id){
+  const peca=lerSobressalentes().find(p=>p.id===id);
+  if(!peca) return;
+  const area=document.getElementById('sb-form-area');
+  const opcoesOM=lerOrdens().filter(o=>!['Concluída','Encerrada','Cancelada'].includes(o.status))
+    .map(o=>`<option value="${escapeHtml(o.numero)}">${escapeHtml(o.numero)} — ${escapeHtml(o.equipamento||'')}</option>`).join('');
+  area.innerHTML=`<section class="om-form" id="sb-mov"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><h3><i class="fas fa-exchange-alt"></i> Movimentar ${escapeHtml(peca.codigo)} — ${escapeHtml(peca.descricao||'')}</h3><button class="btn btn-sm btn-outline-light" onclick="fecharFormPeca()">Fechar</button></div>
+  <p class="text-muted">Estoque atual: <strong>${escapeHtml(fmtQtdEstoque(peca.estoque))} ${escapeHtml(peca.unidade||'un')}</strong> · mínimo ${escapeHtml(fmtQtdEstoque(peca.minimo))}${peca.local?' · '+escapeHtml(peca.local):''}</p>
+  <form id="form-sb-mov" onsubmit="salvarMovimentacaoPeca(event,'${peca.id}')"><div class="om-form-grid">
+  <div><label>Tipo</label><select class="form-control" name="tipo"><option value="saida">Saída (usou na manutenção)</option><option value="entrada">Entrada (chegou compra)</option></select></div>
+  <div><label>Quantidade *</label><input class="form-control" name="quantidade" type="number" min="0.01" step="any" required placeholder="Ex.: 1"></div>
+  <div><label>Ordem de manutenção (OM)</label><input class="form-control" name="om" maxlength="40" list="sb-oms" placeholder="Ex.: OM-2026-0002"><datalist id="sb-oms">${opcoesOM}</datalist></div>
+  <div class="om-span-2"><label>Motivo</label><input class="form-control" name="motivo" maxlength="200" placeholder="Ex.: troca na preventiva da prensa / compra NF 123"></div>
+  </div><div class="om-actions"><button class="btn btn-primary" type="submit"><i class="fas fa-save"></i> Registrar movimentação</button><button class="btn btn-outline-light" type="button" onclick="fecharFormPeca()">Cancelar</button></div></form></section>`;
+  area.scrollIntoView({behavior:'smooth',block:'start'});
+  area.querySelector('input[name="quantidade"]')?.focus();
+}
+function salvarMovimentacaoPeca(event,id){
+  event.preventDefault();
+  const dados=Object.fromEntries(new FormData(event.target).entries());
+  const qtd=numEstoque(dados.quantidade);
+  if(!(qtd>0)){alert('Informe uma quantidade maior que zero.');return;}
+  const lista=lerSobressalentes();
+  const i=lista.findIndex(p=>p.id===id);
+  if(i<0){alert('Peça não encontrada.');return;}
+  const peca=lista[i];
+  const atual=numEstoque(peca.estoque);
+  if(dados.tipo==='saida'&&qtd>atual){
+    if(!confirm(`Saída de ${fmtQtdEstoque(qtd)} ${peca.unidade||'un'}, mas o estoque é ${fmtQtdEstoque(atual)}. Baixar até zerar mesmo assim?`))return;
+  }
+  const novo=dados.tipo==='entrada'?atual+qtd:Math.max(0,atual-qtd);
+  lista[i]={...peca,estoque:novo,atualizadaEm:new Date().toISOString()};
+  if(salvarSobressalentes(lista)){
+    registrarMovEstoque(lista[i],dados.tipo,qtd,dados.motivo,dados.om);
+    fecharFormPeca();renderizarSobressalentes();
+    const st=statusPeca(lista[i]);
+    alert(`${dados.tipo==='entrada'?'Entrada':'Saída'} registrada: ${peca.codigo} agora tem ${fmtQtdEstoque(novo)} ${peca.unidade||'un'}${st.classe==='zerada'?' — ESTOQUE ZERADO!':st.classe==='abaixo'?' — abaixo do mínimo, entrou na lista de compra.':''}`);
+  }
+}
+function abrirHistoricoPeca(id){
+  const peca=lerSobressalentes().find(p=>p.id===id);
+  if(!peca) return;
+  const movs=lerMovEstoque().filter(m=>m.pecaId===id||normalizarTextoEq(m.codigo)===normalizarTextoEq(peca.codigo));
+  const rotulo={entrada:'Entrada',saida:'Saída',ajuste:'Ajuste'};
+  const linhas=movs.length?movs.map(m=>`<tr>
+      <td>${escapeHtml(dataBRPlano(m.data))}</td>
+      <td><span class="sb-mov ${escapeHtml(m.tipo)}">${escapeHtml(rotulo[m.tipo]||m.tipo)}</span></td>
+      <td>${m.tipo==='saida'?'−':m.tipo==='ajuste'&&numEstoque(m.quantidade)<0?'':'+'}${escapeHtml(fmtQtdEstoque(m.quantidade))} ${escapeHtml(peca.unidade||'un')}</td>
+      <td>${escapeHtml(m.om||'—')}</td>
+      <td>${escapeHtml(m.motivo||'—')}</td>
+    </tr>`).join('')
+    : '<tr><td colspan="5" class="om-empty">Nenhuma movimentação registrada para esta peça.</td></tr>';
+  const area=document.getElementById('sb-detalhe-area');
+  area.innerHTML=`<section class="eq-detalhe" id="sb-detalhe">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <h3><i class="fas fa-boxes"></i> ${escapeHtml(peca.codigo)} — ${escapeHtml(peca.descricao||'')}</h3>
+      <span><button class="btn btn-sm btn-outline-light" onclick="abrirMovimentacaoPeca('${peca.id}')"><i class="fas fa-exchange-alt"></i> Movimentar</button>
+      <button class="btn btn-sm btn-outline-light" onclick="document.getElementById('sb-detalhe-area').innerHTML=''">Fechar</button></span>
+    </div>
+    <p class="text-muted mb-2">Estoque: <strong>${escapeHtml(fmtQtdEstoque(peca.estoque))} ${escapeHtml(peca.unidade||'un')}</strong> · mínimo ${escapeHtml(fmtQtdEstoque(peca.minimo))} · local: <strong>${escapeHtml(peca.local||'—')}</strong>${peca.equipamentos?' · equipamentos: <strong>'+escapeHtml(peca.equipamentos)+'</strong>':''}</p>
+    ${peca.observacoes?`<p class="mb-3">${escapeHtml(peca.observacoes)}</p>`:''}
+    <h4 class="mb-2">Histórico de movimentações (${movs.length})</h4>
+    <div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Data</th><th>Tipo</th><th>Quantidade</th><th>OM</th><th>Motivo</th></tr></thead><tbody>${linhas}</tbody></table></div>
+  </section>`;
+  area.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function abrirImportarPecas(){
+  const area=document.getElementById('sb-form-area');
+  area.innerHTML=`<section class="om-form eq-importar" id="sb-importar"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><h3><i class="fas fa-file-import"></i> Importar sobressalentes</h3><button class="btn btn-sm btn-outline-light" onclick="fecharFormPeca()">Fechar</button></div>
+  <p class="text-muted">Cole uma linha por peça, no formato <strong>código;descrição;unidade;estoque;mínimo;local</strong> (aceita tabulação do Excel e colunas extras <strong>;equipamentos;fornecedor;preço;observações</strong>). Código que já existe é atualizado; linha sem código é ignorada.</p>
+  <textarea id="sb-importar-texto" class="form-control" rows="9" placeholder="ROL-6205;Rolamento 6205 ZZ;un;4;2;Almoxarifado B3&#10;OLEO-68;Óleo hidráulico ISO 68;L;20;10;Almoxarifado"></textarea>
+  <div class="om-actions mt-2"><button class="btn btn-primary" onclick="importarPecas()"><i class="fas fa-file-import"></i> Importar agora</button><button class="btn btn-outline-light" onclick="fecharFormPeca()">Cancelar</button></div></section>`;
+  area.scrollIntoView({behavior:'smooth',block:'start'});
+  document.getElementById('sb-importar-texto')?.focus();
+}
+function importarPecas(){
+  const texto=document.getElementById('sb-importar-texto')?.value||'';
+  const linhas=texto.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  if(!linhas.length){alert('Cole a lista de peças primeiro.');return;}
+  const lista=lerSobressalentes();
+  const porCodigo=new Map(lista.map(p=>[normalizarTextoEq(p.codigo),p]));
+  let novas=0,atualizadas=0,ignoradas=0;
+  const agora=new Date().toISOString();
+  linhas.forEach((linha,idx)=>{
+    const sep=linha.includes('\t')?'\t':(linha.includes(';')?';':',');
+    const cols=linha.split(sep).map(c=>c.trim().replace(/^"|"$/g,''));
+    const codigo=cols[0]||'';
+    if(!codigo){ignoradas++;return;}
+    if(idx===0&&['codigo','código','peca','peça'].includes(normalizarTextoEq(codigo)))return; // cabeçalho
+    const dados={codigo,descricao:cols[1]||codigo,unidade:cols[2]||'un',
+      estoque:Math.max(0,numEstoque(cols[3])),minimo:Math.max(0,numEstoque(cols[4])),
+      local:cols[5]||'',equipamentos:cols[6]||'',fornecedor:cols[7]||'',
+      preco:Math.max(0,numEstoque(cols[8])),observacoes:cols.slice(9).join('; ')||''};
+    const existente=porCodigo.get(normalizarTextoEq(codigo));
+    if(existente){
+      Object.assign(existente,dados,{atualizadaEm:agora});
+      atualizadas++;
+    }else{
+      const nova={id:`sb_${Date.now()}_${Math.random().toString(36).slice(2,8)}_${novas}`,...dados,criadaEm:agora,atualizadaEm:agora};
+      lista.unshift(nova);
+      porCodigo.set(normalizarTextoEq(codigo),nova);
+      novas++;
+    }
+  });
+  if(salvarSobressalentes(lista)){
+    fecharFormPeca();renderizarSobressalentes();
+    alert(`Importação concluída: ${novas} peça(s) nova(s), ${atualizadas} atualizada(s)${ignoradas?`, ${ignoradas} linha(s) ignorada(s) sem código`:''}.`);
+  }
+}
+function baixarCSVEstoque(nomeArquivo,cabecalho,linhas){
+  const csv='\uFEFF'+[cabecalho.join(';'),...linhas.map(l=>l.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';'))].join('\r\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download=nomeArquivo;a.click();
+  URL.revokeObjectURL(url);
+}
+function exportarPecasCSV(){
+  const lista=lerSobressalentes().slice().sort((a,b)=>String(a.codigo||'').localeCompare(String(b.codigo||''),'pt-BR',{numeric:true}));
+  if(!lista.length){alert('Não existem peças para exportar.');return;}
+  baixarCSVEstoque('Sobressalentes_PCM.csv',
+    ['codigo','descricao','unidade','estoque','minimo','local','equipamentos','fornecedor','preco_estimado','status','qtd_sugerida_compra','observacoes'],
+    lista.map(p=>[p.codigo,p.descricao,p.unidade||'un',numEstoque(p.estoque),numEstoque(p.minimo),p.local||'',p.equipamentos||'',p.fornecedor||'',numEstoque(p.preco)||'',statusPeca(p).rotulo,qtdSugeridaCompra(p)||'',p.observacoes||'']));
+}
+function exportarListaCompraCSV(){
+  const lista=pecasParaComprar();
+  if(!lista.length){alert('Nenhuma peça abaixo do mínimo. Nada para comprar.');return;}
+  baixarCSVEstoque('Lista_Compra_Sobressalentes.csv',
+    ['codigo','descricao','unidade','estoque_atual','minimo','qtd_sugerida','local','fornecedor','preco_estimado','valor_estimado'],
+    lista.map(p=>{const q=qtdSugeridaCompra(p);return [p.codigo,p.descricao,p.unidade||'un',numEstoque(p.estoque),numEstoque(p.minimo),q,p.local||'',p.fornecedor||'',numEstoque(p.preco)||'',numEstoque(p.preco)>0?(q*numEstoque(p.preco)).toFixed(2):''];}));
+}
+function imprimirListaCompra(){
+  const lista=pecasParaComprar();
+  if(!lista.length){alert('Nenhuma peça abaixo do mínimo. Nada para comprar.');return;}
+  const total=lista.reduce((s,p)=>s+qtdSugeridaCompra(p)*numEstoque(p.preco),0);
+  const linhas=lista.map(p=>{const q=qtdSugeridaCompra(p);const st=statusPeca(p);return `<tr><td><strong>${escapeHtml(p.codigo)}</strong></td><td>${escapeHtml(p.descricao||'')}</td><td>${escapeHtml(fmtQtdEstoque(p.estoque))} ${escapeHtml(p.unidade||'un')}${st.classe==='zerada'?' <strong class="zerada">ZERADA</strong>':''}</td><td>${escapeHtml(fmtQtdEstoque(p.minimo))}</td><td><strong>${escapeHtml(fmtQtdEstoque(q))} ${escapeHtml(p.unidade||'un')}</strong></td><td>${escapeHtml(p.local||'—')}</td><td>${escapeHtml(p.fornecedor||'—')}</td><td>${numEstoque(p.preco)>0?escapeHtml(fmtPrecoEstoque(q*numEstoque(p.preco))):'—'}</td></tr>`;}).join('');
+  const html=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Lista de compra — Sobressalentes PCM</title>
+  <style>@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0}h1{font-size:15pt;color:#17365d;margin:0 0 2px}p{font-size:9pt;color:#334155;margin:0 0 10px}table{width:100%;border-collapse:collapse;font-size:9pt}th{background:#17365d;color:#fff;text-align:left}th,td{border:1px solid #94a3b8;padding:5px 6px}.zerada{color:#b91c1c}.total{margin-top:10px;font-weight:800;color:#17365d}</style></head><body>
+  <h1>Lista de compra — Sobressalentes</h1>
+  <p>PCM Pro · gerada em ${escapeHtml(new Date().toLocaleString('pt-BR'))} · peças abaixo do estoque mínimo; quantidade sugerida para voltar ao <strong>dobro do mínimo</strong>.</p>
+  <table><thead><tr><th>Código</th><th>Descrição</th><th>Estoque</th><th>Mínimo</th><th>Comprar</th><th>Local</th><th>Fornecedor</th><th>Valor estimado</th></tr></thead><tbody>${linhas}</tbody></table>
+  ${total>0?`<p class="total">Valor total estimado da compra: ${escapeHtml(fmtPrecoEstoque(total))}</p>`:''}
+  </body></html>`;
+  const w=window.open('','_blank');
+  if(!w){alert('O navegador bloqueou a janela de impressão. Libere pop-ups para o PCM Pro.');return;}
+  w.document.write(html);w.document.close();w.focus();w.print();
+}
+// Peças do plano/ordem: uma por linha, no formato "código;quantidade"
+// (quantidade opcional, padrão 1). Linha que não casa com peça cadastrada
+// fica só como texto em Materiais, sem baixa automática.
+function parsePecasMateriais(texto){
+  const pecas=lerSobressalentes();
+  const porCodigo=new Map(pecas.map(p=>[normalizarTextoEq(p.codigo),p]));
+  const achadas=[];
+  String(texto||'').split(/\r?\n/).forEach(linha=>{
+    const l=linha.trim();
+    if(!l) return;
+    const m=l.match(/^([A-Za-z0-9][A-Za-z0-9._\/-]*)\s*(?:;|x|\*|:)?\s*(\d+(?:[.,]\d+)?)?/i);
+    if(!m) return;
+    const peca=porCodigo.get(normalizarTextoEq(m[1]));
+    if(!peca) return;
+    const qtd=m[2]?numEstoque(m[2]):1;
+    if(!(qtd>0)) return;
+    const existente=achadas.find(a=>a.peca.id===peca.id);
+    if(existente) existente.quantidade+=qtd;
+    else achadas.push({peca,quantidade:qtd});
+  });
+  return achadas;
+}
+function textoMateriaisDoPlano(plano){
+  const linhas=String(plano?.pecasNecessarias||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  if(!linhas.length) return '';
+  const pecas=lerSobressalentes();
+  const porCodigo=new Map(pecas.map(p=>[normalizarTextoEq(p.codigo),p]));
+  return linhas.map(l=>{
+    const m=l.match(/^([A-Za-z0-9][A-Za-z0-9._\/-]*)\s*(?:;|x|\*|:)?\s*(\d+(?:[.,]\d+)?)?/i);
+    const peca=m?porCodigo.get(normalizarTextoEq(m[1])):null;
+    if(!peca) return l;
+    const qtd=m[2]?numEstoque(m[2]):1;
+    return `${peca.codigo};${fmtQtdEstoque(qtd)} — ${peca.descricao||''} (${peca.unidade||'un'})${peca.local?' · '+peca.local:''}`;
+  }).join('\n');
+}
+// Ao concluir a ordem, pergunta e dá baixa nas peças listadas em Materiais
+// no formato código;quantidade. Uma vez só por ordem: quem recusar faz a
+// baixa manual em Sobressalentes > Movimentar.
+function baixarPecasAposConclusao(ordem){
+  if(!ordem||!['Concluída','Encerrada'].includes(ordem.status)) return;
+  if(ordem.estoqueBaixadoEm||ordem.estoqueBaixaRecusada) return;
+  const ordemSalva=lerOrdens().find(o=>o.id===ordem.id);
+  if(ordemSalva&&(ordemSalva.estoqueBaixadoEm||ordemSalva.estoqueBaixaRecusada)) return;
+  const itens=parsePecasMateriais(ordem.materiais);
+  if(!itens.length) return;
+  const resumo=itens.map(({peca,quantidade})=>`• ${peca.codigo} — ${peca.descricao||''}: baixar ${fmtQtdEstoque(quantidade)} ${peca.unidade||'un'} (estoque ${fmtQtdEstoque(peca.estoque)})`).join('\n');
+  const ordens=lerOrdens();
+  const i=ordens.findIndex(o=>o.id===ordem.id);
+  if(i<0) return;
+  if(!confirm(`Dar baixa no estoque das peças desta ordem (${ordem.numero})?\n\n${resumo}`)){
+    ordens[i]={...ordens[i],estoqueBaixaRecusada:true,atualizadaEm:new Date().toISOString()};
+    salvarOrdens(ordens);
+    return;
+  }
+  const lista=lerSobressalentes();
+  itens.forEach(({peca,quantidade})=>{
+    const j=lista.findIndex(p=>p.id===peca.id);
+    if(j<0) return;
+    lista[j]={...lista[j],estoque:Math.max(0,numEstoque(lista[j].estoque)-quantidade),atualizadaEm:new Date().toISOString()};
+  });
+  if(!salvarSobressalentes(lista)) return;
+  itens.forEach(({peca,quantidade})=>{
+    const atualizada=lista.find(p=>p.id===peca.id)||peca;
+    registrarMovEstoque(atualizada,'saida',quantidade,`Baixa na conclusão da ordem ${ordem.numero}`,ordem.numero);
+  });
+  ordens[i]={...ordens[i],estoqueBaixadoEm:new Date().toISOString(),atualizadaEm:new Date().toISOString()};
+  salvarOrdens(ordens);
+  if(typeof renderizarSobressalentes==='function')renderizarSobressalentes();
+}
+
 
 // ==================== ORDENS DE MANUTENÇÃO ====================
 function chaveOrdens(){ return `pcm_ordens_${usuarioAtual}`; }
@@ -1639,7 +2001,7 @@ function salvarOrdemManutencao(event,id){
  const lista=lerOrdens(); const agora=new Date().toISOString();
  if(id){const i=lista.findIndex(o=>o.id===id);if(i<0){alert('Ordem não encontrada.');return;}lista[i]={...lista[i],...dados,checklist,hhPrevista,qtdTecnicos,hhRealizada,atualizadaEm:agora};}
  else{lista.unshift({id:`om_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,numero:proximoNumeroOM(),...dados,checklist,hhPrevista,qtdTecnicos,hhRealizada,criadaEm:agora,atualizadaEm:agora});}
- if(salvarOrdens(lista)){const salva=id?lista.find(o=>o.id===id):lista[0];atualizarPlanoAposConclusao(salva);fecharFormOM();renderizarOrdens();alert(id?'Ordem atualizada com sucesso.':'Ordem criada com sucesso.');}
+ if(salvarOrdens(lista)){const salva=id?lista.find(o=>o.id===id):lista[0];atualizarPlanoAposConclusao(salva);baixarPecasAposConclusao(salva);fecharFormOM();renderizarOrdens();alert(id?'Ordem atualizada com sucesso.':'Ordem criada com sucesso.');}
 }
 function fecharFormOM(){document.getElementById('om-form-area').innerHTML='';}
 function renderizarOrdens(){
@@ -2100,7 +2462,7 @@ function marcarDadosAlterados(origem, silencioso){
 function detectarDadosNovos(m){
   const limite=m.ultimoBackup?new Date(m.ultimoBackup).getTime():0;
   let maisNovo=0;
-  [...lerEquipamentos(),...lerPlanos(),...lerOrdens(),lerProgramacaoConfig()].forEach(x=>{
+  [...lerEquipamentos(),...lerPlanos(),...lerOrdens(),...lerSobressalentes(),...lerMovEstoque(),lerProgramacaoConfig()].forEach(x=>{
     [x&&x.atualizadaEm,x&&x.criadaEm].forEach(v=>{
       const t=v?new Date(v).getTime():0;
       if(Number.isFinite(t)&&t>maisNovo)maisNovo=t;
@@ -2118,6 +2480,8 @@ function fazerBackupCompleto(){
     equipamentos:lerEquipamentos(),
     planos:lerPlanos(),
     ordens:lerOrdens(),
+    sobressalentes:lerSobressalentes(),
+    movimentacoesEstoque:lerMovEstoque(),
     programacao:lerProgramacaoConfig(),
     anotacoes:lerListaLocalStorage(`pcm_anotacoes_${usuarioAtual}`),
     historico:lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`),
@@ -2127,7 +2491,7 @@ function fazerBackupCompleto(){
   a.href=url;a.download=`backup-pcm-${dataLocalISO()}.json`;a.click();URL.revokeObjectURL(url);
   const m=lerBackupMeta();m.ultimoBackup=new Date().toISOString();delete m.adiarAte;delete m.dadosAlteradosEm;delete m.dadosAlteradosOrigem;salvarBackupMeta(m);
   atualizarBackupUI();
-  alert(`Backup gerado com ${dados.equipamentos.length} equipamentos, ${dados.planos.length} planos, ${dados.ordens.length} ordens, a HH disponível da programação semanal, ${dados.anotacoes.length} anotações, ${dados.historico.length} registros de histórico${dados.mapa52?' e as colunas do Mapa 52 Semanas':''}.`);
+  alert(`Backup gerado com ${dados.equipamentos.length} equipamentos, ${dados.planos.length} planos, ${dados.ordens.length} ordens, ${dados.sobressalentes.length} sobressalentes, a HH disponível da programação semanal, ${dados.anotacoes.length} anotações, ${dados.historico.length} registros de histórico${dados.mapa52?' e as colunas do Mapa 52 Semanas':''}.`);
 }
 function restaurarBackupCompleto(event){
   const file=event.target.files&&event.target.files[0];event.target.value='';
@@ -2174,7 +2538,20 @@ function restaurarBackupCompleto(event){
         salvarProgramacaoConfig(cfgAtual,false);
       }
     }
+    const sobBackup=Array.isArray(dados.sobressalentes)?dados.sobressalentes:[];
+    let sob;
+    if(modo==='substituir'){ sob=sobBackup; }
+    else{
+      sob=lerSobressalentes();
+      const codigosSb=new Set(sob.map(p=>normalizarTextoEq(p.codigo)));
+      const idsSb=new Set(sob.map(p=>p.id));
+      sobBackup.forEach(p=>{ if(p&&p.codigo&&!idsSb.has(p.id)&&!codigosSb.has(normalizarTextoEq(p.codigo))){ sob.push(p); codigosSb.add(normalizarTextoEq(p.codigo)); idsSb.add(p.id); } });
+    }
+    const movBackup=Array.isArray(dados.movimentacoesEstoque)?dados.movimentacoesEstoque:[];
+    const movs=modo==='substituir'?movBackup:mesclar(lerMovEstoque(),movBackup);
     backupSujoSuprimido=true;
+    salvarSobressalentes(sob);
+    salvarMovEstoque(movs);
     salvarEquipamentos(equip);
     salvarPlanos(planos);
     salvarOrdens(ordens);
@@ -2191,9 +2568,10 @@ function restaurarBackupCompleto(event){
     if(typeof renderizarPlanos==='function')renderizarPlanos();
     if(typeof renderizarOrdens==='function')renderizarOrdens();
     if(typeof renderizarProgramacao==='function')renderizarProgramacao();
+    if(typeof renderizarSobressalentes==='function')renderizarSobressalentes();
     if(typeof carregarAnotacoes==='function')carregarAnotacoes();
     if(typeof atualizarDashboard==='function')atualizarDashboard();
-    alert(`Backup restaurado (${modo}): agora são ${equip.length} equipamentos, ${planos.length} planos, ${ordens.length} ordens, ${anot.length} anotações e ${hist.length} registros${dados.mapa52?', com as colunas do Mapa 52 Semanas':''}.`);
+    alert(`Backup restaurado (${modo}): agora são ${equip.length} equipamentos, ${planos.length} planos, ${ordens.length} ordens, ${sob.length} sobressalentes, ${anot.length} anotações e ${hist.length} registros${dados.mapa52?', com as colunas do Mapa 52 Semanas':''}.`);
   };
   reader.readAsText(file);
 }
@@ -2214,11 +2592,11 @@ function atualizarBackupUI(){
   const dias=m.ultimoBackup?Math.floor((agora-new Date(m.ultimoBackup).getTime())/86400000):null;
   let texto=null;
   if(dadosNovos){
-    const nEq=lerEquipamentos().length, nPl=lerPlanos().length, nOm=lerOrdens().length;
-    const base=`Hoje são ${nEq} equipamento${nEq===1?'':'s'}, ${nPl} plano${nPl===1?'':'s'} e ${nOm} orde${nOm===1?'m':'ns'} salvos só neste navegador/aparelho.`;
+    const nEq=lerEquipamentos().length, nPl=lerPlanos().length, nOm=lerOrdens().length, nSb=lerSobressalentes().length;
+    const base=`Hoje são ${nEq} equipamento${nEq===1?'':'s'}, ${nPl} plano${nPl===1?'':'s'}, ${nOm} orde${nOm===1?'m':'ns'} e ${nSb} sobressalente${nSb===1?'':'s'} salvos só neste navegador/aparelho.`;
     texto=m.ultimoBackup?`Há dados novos desde o último backup. ${base}`:`Você ainda não fez backup. ${base}`;
   }else if(intervalo&&(dias===null||dias>=intervalo)){
-    texto=dias===null?'Você ainda não fez backup. Seus equipamentos, planos e ordens estão só neste navegador.':`Faz ${dias} dia${dias===1?'':'s'} do seu último backup. Seus equipamentos, planos e ordens estão só neste navegador.`;
+    texto=dias===null?'Você ainda não fez backup. Seus equipamentos, planos, ordens e sobressalentes estão só neste navegador.':`Faz ${dias} dia${dias===1?'':'s'} do seu último backup. Seus equipamentos, planos, ordens e sobressalentes estão só neste navegador.`;
   }
   if(!texto){banner.style.display='none';return;}
   banner.innerHTML=`<span>💾 ${texto}</span><span class="backup-acoes"><button class="btn btn-success btn-sm" onclick="fazerBackupCompleto()">Fazer backup agora</button><button class="btn btn-outline-secondary btn-sm" onclick="adiarBackup()">Lembrar amanhã</button></span>`;
