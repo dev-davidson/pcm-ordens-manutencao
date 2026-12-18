@@ -1808,3 +1808,16 @@ select.form-control option{background:#0b1220;color:#f8fafc}
 @media(max-width:800px){#page-sobressalentes{padding:14px}#page-sobressalentes .om-filtros{grid-template-columns:1fr}}
 .sb-mov.estorno{background:rgba(59,130,246,.15);color:#93c5fd;border:1px solid rgba(59,130,246,.45)}
 .sb-estornada{color:#f59e0b;font-weight:700}
+
+/* Importação completa por planilha (Configurações e Importação) — layout preto */
+.imp-passos{color:#cbd5e1;padding-left:20px}
+.imp-passos li{margin-bottom:6px}
+.imp-previa-box{background:#000;border:1px solid #334155;border-radius:14px;padding:16px;margin-top:14px;color:#e5e7eb}
+.imp-previa-box h4{color:#f8fafc}
+.imp-previa-box .table{--bs-table-bg:#000;--bs-table-color:#e5e7eb;--bs-table-hover-bg:#1e293b;--bs-table-hover-color:#f8fafc;--bs-table-border-color:#263449}
+.imp-previa-box .table thead th{background:#0b1220;color:#93c5fd;border-color:#263449}
+.imp-aviso{color:#fde68a}
+.imp-lista-erros{color:#fca5a5;max-height:220px;overflow:auto}
+.imp-erro-txt{color:#fca5a5;font-weight:700}
+.imp-erro{background:#1f0a0a;border:1px solid #b91c1c;color:#fecaca;border-radius:14px;padding:14px 16px;margin-top:14px}
+.imp-sucesso{background:#052e16;border:1px solid #16a34a;color:#bbf7d0;border-radius:14px;padding:14px 16px;margin-top:14px}

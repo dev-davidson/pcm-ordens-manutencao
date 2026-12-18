@@ -3018,3 +3018,560 @@ function filtrarDocumentacao(termo){
   const vazio=document.getElementById('doc-sem-resultado');
   if(vazio)vazio.style.display=visiveis?'none':'block';
 }
+
+// ==================== IMPORTAÇÃO COMPLETA POR PLANILHA ====================
+// Fica em Configurações e Importação (sem item novo no menu). A planilha
+// modelo é gerada pelo app (.xlsx, biblioteca SheetJS via CDN guardada no
+// cache offline); a importação aceita .xlsx e .csv, mostra prévia com
+// novos/atualizações/erros e só grava ao confirmar, depois de oferecer o
+// backup completo. Importar nunca apaga: só adiciona ou atualiza.
+const IMP_ABAS = {
+  equipamentos: { rotulo: 'Equipamentos', colunas: [
+    ['tag','Tag / Código *',['tag','codigo','tag codigo']],
+    ['nome','Nome / Descrição',['nome descricao','nome','descricao','equipamento']],
+    ['area','Área / Local',['area','local','setor','area local']],
+    ['criticidade','Criticidade',['criticidade']],
+    ['fabricanteModelo','Fabricante / Modelo',['fabricante modelo','fabricante','modelo']],
+    ['ano','Ano',['ano']],
+    ['observacoes','Observações',['observacoes','obs']]
+  ], exemplos: [
+    ['EXEMPLO-PR-01','[EXEMPLO] Prensa Hidráulica 100t','Prensas','Alta','Fabricante X / Modelo Y',2018,'Apague esta linha de exemplo'],
+    ['EXEMPLO-CM-02','[EXEMPLO] Compressor de ar','Utilidades','Média','',2020,'']
+  ]},
+  planos: { rotulo: 'Planos', colunas: [
+    ['codigo','Código do plano *',['codigo do plano','codigo','plano','manutencao']],
+    ['equipamento','Equipamento (tag) *',['equipamento tag','equipamento','tag']],
+    ['descricao','Descrição',['descricao','servico']],
+    ['equipe','Equipe',['equipe']],
+    ['ft','FT (dias) *',['ft dias','ft','faixa de tempo']],
+    ['hhPrevista','HH prevista (h)',['hh prevista h','hh prevista','tempo estimado']],
+    ['ultimaData','Data da última manutenção',['data da ultima manutencao','ultima manutencao','ultima data']],
+    ['tarefas','Tarefas (separar por |)',['tarefas separar por','tarefas','checklist']],
+    ['pecasNecessarias','Peças necessárias (código x qtd, separar por |)',['pecas necessarias codigo x qtd separar por','pecas necessarias','pecas','materiais']]
+  ], exemplos: [
+    ['EXEMPLO-PM-001','EXEMPLO-PR-01','[EXEMPLO] Inspeção e lubrificação geral','Mecânica',90,'2,5','10/10/2026','Verificar nível de óleo | Inspecionar correias | Limpar e lubrificar','ROL-6205 x2 | OLEO-68 x5'],
+    ['EXEMPLO-PM-002','EXEMPLO-CM-02','[EXEMPLO] Troca de filtro','Elétrica',30,1,'20/11/2026','Desligar e bloquear | Trocar filtro | Testar partida','']
+  ]},
+  sobressalentes: { rotulo: 'Sobressalentes', colunas: [
+    ['codigo','Código *',['codigo','peca']],
+    ['descricao','Descrição *',['descricao','nome']],
+    ['unidade','Unidade',['unidade','un']],
+    ['estoque','Estoque atual',['estoque atual','estoque']],
+    ['minimo','Estoque mínimo',['estoque minimo','minimo']],
+    ['local','Local onde está guardada',['local onde esta guardada','local']],
+    ['equipamentos','Equipamentos (tags)',['equipamentos tags','equipamentos','equipamento']],
+    ['fornecedor','Fornecedor',['fornecedor']],
+    ['preco','Preço estimado (R$)',['preco estimado r','preco estimado','preco']],
+    ['observacoes','Observações',['observacoes','obs']]
+  ], exemplos: [
+    ['EXEMPLO-ROL-6205','[EXEMPLO] Rolamento 6205 ZZ','un',4,2,'Almoxarifado, prateleira B3','EXEMPLO-PR-01','SKF','45,90','Apague esta linha de exemplo'],
+    ['EXEMPLO-OLEO-68','[EXEMPLO] Óleo hidráulico ISO 68','L',20,10,'Almoxarifado','EXEMPLO-CM-02','','18,50','']
+  ]},
+  ordens: { rotulo: 'Ordens', colunas: [
+    ['numero','Número da OM',['numero da om','numero','om','ordem']],
+    ['dataAbertura','Data de abertura',['data de abertura','abertura']],
+    ['equipamento','Equipamento / Tag *',['equipamento tag','equipamento','tag']],
+    ['setor','Setor / Área',['setor area','setor','area']],
+    ['tipo','Tipo',['tipo','tipo de manutencao']],
+    ['prioridade','Prioridade',['prioridade']],
+    ['solicitante','Solicitante',['solicitante','origem']],
+    ['responsavel','Responsável / Equipe',['responsavel equipe','responsavel','equipe']],
+    ['status','Status',['status']],
+    ['dataPrevista','Data prevista',['data prevista','prevista']],
+    ['hhPrevista','HH prevista (h)',['hh prevista h','hh prevista']],
+    ['qtdTecnicos','Quantidade de técnicos',['quantidade de tecnicos','tecnicos','qtd tecnicos']],
+    ['hhRealizada','HH realizada',['hh realizada']],
+    ['descricao','Descrição do serviço *',['descricao do servico','descricao','servico']],
+    ['checklist','Checklist (separar por |)',['checklist separar por','checklist','tarefas']],
+    ['falha','Falha / necessidade',['falha necessidade','falha']],
+    ['materiais','Materiais necessários',['materiais necessarios','materiais']],
+    ['tecnicoNome','Nome do técnico',['nome do tecnico','tecnico']],
+    ['tecnicoChapa','Chapa / matrícula',['chapa matricula','chapa']],
+    ['dataHoraInicio','Início (data e hora)',['inicio data e hora','inicio']],
+    ['dataHoraFim','Término (data e hora)',['termino data e hora','termino','fim']],
+    ['execucao','Serviço executado',['servico executado','execucao']]
+  ], exemplos: [
+    ['EXEMPLO-OM-0001','17/12/2026','EXEMPLO-PR-01','Prensas','Preventiva','Média','PCM','Mecânica','Planejada','24/12/2026','1,5',2,'','[EXEMPLO] Preventiva da prensa','Verificar gazeta | Verificar nível de óleo | Reaperto dos parafusos','','ROL-6205;2','','','','',''],
+    ['','17/12/2026','EXEMPLO-CM-02','Utilidades','Corretiva','Alta','Produção','Elétrica','Aberta','18/12/2026',2,1,'','[EXEMPLO] Compressor desarmando','Testar partida | Medir corrente','Desarma na partida','','','','','','']
+  ]}
+};
+let impPreviaAtual = null;
+
+function impNorm(v){ return normalizarTextoEq(v).replace(/[^a-z0-9]+/g,' ').trim(); }
+function impTexto(v){ return v===null||v===undefined?'':String(v).trim(); }
+function impNumero(v){
+  if(v===null||v===undefined||v==='') return null;
+  if(typeof v==='number') return Number.isFinite(v)?v:null;
+  let s=String(v).trim().replace(/[R$\s]/g,'');
+  if(!s) return null;
+  if(s.includes(',')&&s.includes('.')) s=s.replace(/\./g,'').replace(',','.');
+  else s=s.replace(',','.');
+  const n=Number(s);
+  return Number.isFinite(n)?n:null;
+}
+function impData(v){
+  // Devolve {iso} ou {erro}. Aceita dd/mm/aaaa, aaaa-mm-dd e célula de data do Excel.
+  if(v===null||v===undefined||v==='') return {iso:''};
+  if(v&&typeof v.getTime==='function'&&!Number.isNaN(v.getTime())) return {iso:dataLocalISO(v)};
+  if(typeof v==='number'){ // serial do Excel
+    const d=new Date(Math.round((v-25569)*86400000));
+    return Number.isNaN(d.getTime())?{erro:'data inválida'}:{iso:dataLocalISO(new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()))};
+  }
+  const s=String(v).trim();
+  const d=mapa52ParseData(s.slice(0,10));
+  if(!d||Number.isNaN(d.getTime())) return {erro:`data inválida (“${s}”) — use dd/mm/aaaa`};
+  // Rejeita 31/02 etc.: a data montada tem que bater com o que foi digitado.
+  const m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if(m&&(+m[1]!==d.getDate()||+m[2]!==d.getMonth()+1)) return {erro:`data inválida (“${s}”)`};
+  return {iso:dataLocalISO(d)};
+}
+function impDataHora(v){
+  if(v===null||v===undefined||v==='') return {iso:''};
+  if(v&&typeof v.getTime==='function'&&!Number.isNaN(v.getTime())){
+    const p=n=>String(n).padStart(2,'0');
+    return {iso:`${dataLocalISO(v)}T${p(v.getHours())}:${p(v.getMinutes())}`};
+  }
+  const s=String(v).trim();
+  const m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2}))?/);
+  if(m){
+    const d=impData(`${m[1]}/${m[2]}/${m[3]}`);
+    if(d.erro) return d;
+    return {iso:`${d.iso}T${String(m[4]||'00').padStart(2,'0')}:${m[5]||'00'}`};
+  }
+  const iso=s.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})/);
+  if(iso) return {iso:`${iso[1]}T${iso[2]}:${iso[3]}`};
+  const soData=impData(s);
+  return soData.erro?soData:{iso:soData.iso?soData.iso+'T00:00':''};
+}
+function impEquipe(v){
+  const n=impNorm(v);
+  if(!n) return null;
+  if(n.startsWith('eletr')) return 'Elétrica';
+  if(n.startsWith('mecan')) return 'Mecânica';
+  return undefined; // inválida
+}
+function impEhExemplo(valores){
+  return valores.some(v=>/^\s*EXEMPLO[-_ ]/i.test(String(v??''))||String(v??'').includes('[EXEMPLO]'));
+}
+function impMapearCabecalho(aba,cabecalho){
+  const mapa={};
+  cabecalho.forEach((celula,idx)=>{
+    const n=impNorm(celula);
+    if(!n) return;
+    IMP_ABAS[aba].colunas.forEach(([campo,,aliases])=>{
+      if(mapa[campo]===undefined&&aliases.some(a=>n===a||n.startsWith(a+' '))) mapa[campo]=idx;
+    });
+  });
+  return mapa;
+}
+function impLinhasParaRegistros(aba,linhas){
+  // linhas: matriz (1ª linha = cabeçalho). Devolve registros brutos por campo.
+  if(!linhas||!linhas.length) return {registros:[],semCabecalho:false};
+  const mapa=impMapearCabecalho(aba,linhas[0]);
+  if(!Object.keys(mapa).length) return {registros:[],semCabecalho:true};
+  const registros=[];
+  for(let i=1;i<linhas.length;i++){
+    const linha=linhas[i]||[];
+    if(linha.every(c=>impTexto(c)==='')) continue;
+    const reg={_linha:i+1,_valores:linha};
+    Object.entries(mapa).forEach(([campo,idx])=>{ reg[campo]=linha[idx]; });
+    registros.push(reg);
+  }
+  return {registros,semCabecalho:false};
+}
+
+// ---- Validação por aba: devolve {validos:[{dados,existente}], erros:[], exemplos:n}
+function impValidarEquipamentos(regs){
+  const existentes=new Map(lerEquipamentos().map(e=>[normalizarTextoEq(e.tag),e]));
+  const vistos=new Set(); const validos=[]; const erros=[]; let exemplos=0;
+  regs.forEach(r=>{
+    if(impEhExemplo(r._valores)){exemplos++;return;}
+    const tag=impTexto(r.tag);
+    if(!tag){erros.push(`Linha ${r._linha}: tag vazia.`);return;}
+    const chave=normalizarTextoEq(tag);
+    if(vistos.has(chave)){erros.push(`Linha ${r._linha}: tag “${tag}” repetida no arquivo.`);return;}
+    vistos.add(chave);
+    let ano='';
+    if(impTexto(r.ano)!==''){
+      ano=impNumero(r.ano);
+      if(ano===null||!Number.isInteger(ano)||ano<1900||ano>2100){erros.push(`Linha ${r._linha}: ano inválido (“${impTexto(r.ano)}”).`);return;}
+    }
+    const critBruta=impTexto(r.criticidade);
+    if(critBruta&&!['alta','media','baixa','a','b','c','1','2','3'].some(x=>impNorm(critBruta).startsWith(x))){
+      erros.push(`Linha ${r._linha}: criticidade inválida (“${critBruta}”) — use Alta, Média ou Baixa.`);return;
+    }
+    validos.push({existente:existentes.get(chave)||null,dados:{
+      tag,nome:impTexto(r.nome),area:impTexto(r.area),
+      criticidade:critBruta?criticidadeValidaEq(critBruta):'',
+      fabricanteModelo:impTexto(r.fabricanteModelo),ano,observacoes:impTexto(r.observacoes)}});
+  });
+  return {validos,erros,exemplos};
+}
+function impValidarPlanos(regs){
+  const existentes=new Map(lerPlanos().map(p=>[normalizarTextoEq(p.codigo)+'|'+normalizarTextoEq(p.equipamento),p]));
+  const vistos=new Set(); const validos=[]; const erros=[]; let exemplos=0;
+  regs.forEach(r=>{
+    if(impEhExemplo(r._valores)){exemplos++;return;}
+    const codigo=impTexto(r.codigo), equipamento=impTexto(r.equipamento);
+    if(!codigo||!equipamento){erros.push(`Linha ${r._linha}: código do plano e equipamento são obrigatórios.`);return;}
+    const chave=normalizarTextoEq(codigo)+'|'+normalizarTextoEq(equipamento);
+    if(vistos.has(chave)){erros.push(`Linha ${r._linha}: plano “${codigo}” do equipamento “${equipamento}” repetido no arquivo.`);return;}
+    vistos.add(chave);
+    const ft=impNumero(r.ft);
+    if(ft===null||!Number.isInteger(ft)||ft<=0){erros.push(`Linha ${r._linha}: FT inválido (“${impTexto(r.ft)}”) — informe os dias, ex.: 90.`);return;}
+    const equipe=impEquipe(r.equipe);
+    if(equipe===undefined){erros.push(`Linha ${r._linha}: equipe inválida (“${impTexto(r.equipe)}”) — use Mecânica ou Elétrica.`);return;}
+    const hh=impTexto(r.hhPrevista)===''?null:impNumero(r.hhPrevista);
+    if(impTexto(r.hhPrevista)!==''&&(hh===null||hh<0)){erros.push(`Linha ${r._linha}: HH prevista inválida (“${impTexto(r.hhPrevista)}”).`);return;}
+    const ultima=impData(r.ultimaData);
+    if(ultima.erro){erros.push(`Linha ${r._linha}: ${ultima.erro}.`);return;}
+    const pecas=impTexto(r.pecasNecessarias).split('|').map(s=>s.trim()).filter(Boolean)
+      .map(s=>{const m=s.match(/^(.+?)\s*(?:x|\*|;|:)\s*(\d+(?:[.,]\d+)?)$/i);return m?`${m[1].trim()};${String(impNumero(m[2])).replace('.',',')}`:s;}).join('\n');
+    validos.push({existente:existentes.get(chave)||null,dados:{
+      codigo,equipamento,descricao:impTexto(r.descricao),equipe:equipe||'',
+      ft,hhPrevista:hh,ultimaData:ultima.iso,
+      tarefas:impTexto(r.tarefas).split('|').map(s=>s.trim()).filter(Boolean).join('\n'),
+      pecasNecessarias:pecas}});
+  });
+  return {validos,erros,exemplos};
+}
+function impValidarSobressalentes(regs){
+  const existentes=new Map(lerSobressalentes().map(p=>[normalizarTextoEq(p.codigo),p]));
+  const vistos=new Set(); const validos=[]; const erros=[]; let exemplos=0;
+  regs.forEach(r=>{
+    if(impEhExemplo(r._valores)){exemplos++;return;}
+    const codigo=impTexto(r.codigo), descricao=impTexto(r.descricao);
+    if(!codigo||!descricao){erros.push(`Linha ${r._linha}: código e descrição da peça são obrigatórios.`);return;}
+    const chave=normalizarTextoEq(codigo);
+    if(vistos.has(chave)){erros.push(`Linha ${r._linha}: código “${codigo}” repetido no arquivo.`);return;}
+    vistos.add(chave);
+    const nums={};
+    for(const campo of ['estoque','minimo','preco']){
+      if(impTexto(r[campo])===''){nums[campo]=null;continue;}
+      nums[campo]=impNumero(r[campo]);
+      if(nums[campo]===null||nums[campo]<0){erros.push(`Linha ${r._linha}: ${campo} inválido (“${impTexto(r[campo])}”).`);return;}
+    }
+    validos.push({existente:existentes.get(chave)||null,dados:{
+      codigo,descricao,unidade:impTexto(r.unidade),estoque:nums.estoque,minimo:nums.minimo,
+      local:impTexto(r.local),equipamentos:impTexto(r.equipamentos),fornecedor:impTexto(r.fornecedor),
+      preco:nums.preco,observacoes:impTexto(r.observacoes)}});
+  });
+  return {validos,erros,exemplos};
+}
+function impValidarOrdens(regs){
+  const existentes=new Map(lerOrdens().map(o=>[normalizarTextoEq(o.numero),o]));
+  const vistos=new Set(); const validos=[]; const erros=[]; let exemplos=0;
+  const tipos=['Corretiva','Preventiva','Preditiva','Inspeção','Melhoria','Lubrificação'];
+  const prioridades=['Baixa','Média','Alta','Crítica'];
+  const statusLista=['Aberta','Planejada','Programada','Em execução','Concluída','Encerrada','Cancelada'];
+  const achaLista=(lista,v)=>lista.find(x=>impNorm(x)===impNorm(v));
+  regs.forEach(r=>{
+    if(impEhExemplo(r._valores)){exemplos++;return;}
+    const equipamento=impTexto(r.equipamento), descricao=impTexto(r.descricao);
+    if(!equipamento||!descricao){erros.push(`Linha ${r._linha}: equipamento e descrição do serviço são obrigatórios.`);return;}
+    const numero=impTexto(r.numero);
+    if(numero){
+      const chave=normalizarTextoEq(numero);
+      if(vistos.has(chave)){erros.push(`Linha ${r._linha}: número de OM “${numero}” repetido no arquivo.`);return;}
+      vistos.add(chave);
+    }
+    const tipo=impTexto(r.tipo)?achaLista(tipos,r.tipo):'Corretiva';
+    if(!tipo){erros.push(`Linha ${r._linha}: tipo inválido (“${impTexto(r.tipo)}”) — use ${tipos.join(', ')}.`);return;}
+    const prioridade=impTexto(r.prioridade)?achaLista(prioridades,r.prioridade):'Média';
+    if(!prioridade){erros.push(`Linha ${r._linha}: prioridade inválida (“${impTexto(r.prioridade)}”).`);return;}
+    const status=impTexto(r.status)?achaLista(statusLista,r.status):'Aberta';
+    if(!status){erros.push(`Linha ${r._linha}: status inválido (“${impTexto(r.status)}”) — use ${statusLista.join(', ')}.`);return;}
+    const abertura=impData(r.dataAbertura), prevista=impData(r.dataPrevista);
+    if(abertura.erro){erros.push(`Linha ${r._linha}: data de abertura — ${abertura.erro}.`);return;}
+    if(prevista.erro){erros.push(`Linha ${r._linha}: data prevista — ${prevista.erro}.`);return;}
+    const inicio=impDataHora(r.dataHoraInicio), fim=impDataHora(r.dataHoraFim);
+    if(inicio.erro){erros.push(`Linha ${r._linha}: início — ${inicio.erro}.`);return;}
+    if(fim.erro){erros.push(`Linha ${r._linha}: término — ${fim.erro}.`);return;}
+    if(inicio.iso&&fim.iso&&fim.iso<inicio.iso){erros.push(`Linha ${r._linha}: término anterior ao início.`);return;}
+    const hhP=impTexto(r.hhPrevista)===''?null:impNumero(r.hhPrevista);
+    const hhR=impTexto(r.hhRealizada)===''?null:impNumero(r.hhRealizada);
+    if((impTexto(r.hhPrevista)!==''&&(hhP===null||hhP<0))||(impTexto(r.hhRealizada)!==''&&(hhR===null||hhR<0))){erros.push(`Linha ${r._linha}: HH inválida ou negativa.`);return;}
+    let qtdTec=null;
+    if(impTexto(r.qtdTecnicos)!==''){
+      qtdTec=impNumero(r.qtdTecnicos);
+      if(qtdTec===null||!Number.isInteger(qtdTec)||qtdTec<1){erros.push(`Linha ${r._linha}: quantidade de técnicos inválida (“${impTexto(r.qtdTecnicos)}”).`);return;}
+    }
+    validos.push({existente:numero?(existentes.get(normalizarTextoEq(numero))||null):null,dados:{
+      numero,dataAbertura:abertura.iso,equipamento,setor:impTexto(r.setor),tipo,prioridade,
+      solicitante:impTexto(r.solicitante),responsavel:impTexto(r.responsavel),status,
+      dataPrevista:prevista.iso,hhPrevista:hhP,qtdTecnicos:qtdTec,hhRealizada:hhR,descricao,
+      checklistTexto:impTexto(r.checklist),falha:impTexto(r.falha),materiais:impTexto(r.materiais),
+      tecnicoNome:impTexto(r.tecnicoNome),tecnicoChapa:impTexto(r.tecnicoChapa),
+      dataHoraInicio:inicio.iso,dataHoraFim:fim.iso,execucao:impTexto(r.execucao)}});
+  });
+  return {validos,erros,exemplos};
+}
+const IMP_VALIDADORES={equipamentos:impValidarEquipamentos,planos:impValidarPlanos,
+  sobressalentes:impValidarSobressalentes,ordens:impValidarOrdens};
+
+function impAnalisarPlanilha(abas){
+  // abas: {equipamentos: matriz, planos: matriz, ...} -> prévia (sem gravar)
+  const previa={abas:{},totalValidos:0,totalErros:0,totalExemplos:0};
+  Object.keys(IMP_ABAS).forEach(aba=>{
+    const linhas=abas[aba];
+    if(!linhas||!linhas.length){previa.abas[aba]=null;return;}
+    const {registros,semCabecalho}=impLinhasParaRegistros(aba,linhas);
+    if(semCabecalho){
+      previa.abas[aba]={validos:[],erros:[`Aba ${IMP_ABAS[aba].rotulo}: não reconheci o cabeçalho. Use a planilha modelo baixada do app.`],exemplos:0};
+    }else{
+      previa.abas[aba]=IMP_VALIDADORES[aba](registros);
+    }
+    previa.totalValidos+=previa.abas[aba].validos.length;
+    previa.totalErros+=previa.abas[aba].erros.length;
+    previa.totalExemplos+=previa.abas[aba].exemplos;
+  });
+  return previa;
+}
+
+// Mescla só campos preenchidos: célula vazia na planilha não apaga o cadastro.
+function impMesclar(existente,dados){
+  const saida={...existente};
+  Object.entries(dados).forEach(([k,v])=>{ if(v!==''&&v!==null&&v!==undefined) saida[k]=v; });
+  return saida;
+}
+function impAplicarPrevia(previa){
+  const agora=new Date().toISOString();
+  const resumo={};
+  const idNovo=p=>`${p}_${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
+  // Equipamentos
+  if(previa.abas.equipamentos?.validos.length){
+    const lista=lerEquipamentos(); let novos=0,atualizados=0;
+    previa.abas.equipamentos.validos.forEach(({dados,existente})=>{
+      const i=existente?lista.findIndex(e=>e.id===existente.id):-1;
+      if(i>=0){lista[i]={...impMesclar(lista[i],dados),atualizadaEm:agora};atualizados++;}
+      else{lista.unshift({id:idNovo('eq'),nome:'',area:'',criticidade:'Média',fabricanteModelo:'',ano:'',observacoes:'',...impMesclar({},dados),criadaEm:agora,atualizadaEm:agora});novos++;}
+    });
+    if(!salvarEquipamentos(lista)) return null;
+    resumo.equipamentos={novos,atualizados};
+  }
+  // Planos
+  if(previa.abas.planos?.validos.length){
+    const lista=lerPlanos(); let novos=0,atualizados=0;
+    previa.abas.planos.validos.forEach(({dados,existente})=>{
+      const i=existente?lista.findIndex(p=>p.id===existente.id):-1;
+      if(i>=0){lista[i]={...impMesclar(lista[i],dados),atualizadaEm:agora};atualizados++;}
+      else{lista.unshift({id:idNovo('pl'),descricao:'',equipe:'Mecânica',hhPrevista:0,ultimaData:'',tarefas:'',pecasNecessarias:'',...impMesclar({},dados),criadaEm:agora,atualizadaEm:agora});novos++;}
+    });
+    if(!salvarPlanos(lista)) return null;
+    resumo.planos={novos,atualizados};
+  }
+  // Sobressalentes (estoque que muda gera movimentação de ajuste/entrada)
+  if(previa.abas.sobressalentes?.validos.length){
+    const lista=lerSobressalentes(); let novos=0,atualizados=0; const movs=[];
+    previa.abas.sobressalentes.validos.forEach(({dados,existente})=>{
+      const i=existente?lista.findIndex(p=>p.id===existente.id):-1;
+      if(i>=0){
+        const antes=numEstoque(lista[i].estoque);
+        lista[i]={...impMesclar(lista[i],dados),atualizadaEm:agora};atualizados++;
+        if(dados.estoque!==null&&dados.estoque!==antes)
+          movs.push({peca:lista[i],tipo:'ajuste',qtd:dados.estoque-antes,motivo:`Ajuste por importação de planilha: de ${fmtQtdEstoque(antes)} para ${fmtQtdEstoque(dados.estoque)} ${lista[i].unidade||'un'}`});
+      }else{
+        const nova={id:idNovo('sb'),unidade:'un',estoque:0,minimo:0,local:'',equipamentos:'',fornecedor:'',preco:0,observacoes:'',...impMesclar({},dados),criadaEm:agora,atualizadaEm:agora};
+        lista.unshift(nova);novos++;
+        if(numEstoque(nova.estoque)>0) movs.push({peca:nova,tipo:'entrada',qtd:numEstoque(nova.estoque),motivo:'Estoque inicial por importação de planilha'});
+      }
+    });
+    if(!salvarSobressalentes(lista)) return null;
+    movs.forEach(m=>registrarMovEstoque(m.peca,m.tipo,m.qtd,m.motivo,''));
+    resumo.sobressalentes={novos,atualizados};
+  }
+  // Ordens
+  if(previa.abas.ordens?.validos.length){
+    const lista=lerOrdens(); let novos=0,atualizados=0;
+    const numerosUsados=new Set(lista.map(o=>normalizarTextoEq(o.numero)));
+    const gerarNumero=()=>{
+      const ano=new Date().getFullYear();
+      let n=Math.max(0,...lista.map(o=>Number(String(o.numero||'').split('-').pop())).filter(Number.isFinite));
+      let numero;
+      do{ n++; numero=`OM-${ano}-${String(n).padStart(4,'0')}`; }while(numerosUsados.has(normalizarTextoEq(numero)));
+      numerosUsados.add(normalizarTextoEq(numero));
+      return numero;
+    };
+    previa.abas.ordens.validos.forEach(({dados,existente})=>{
+      const {checklistTexto,...resto}=dados;
+      const checklist=checklistTexto?checklistTexto.split('|').map(s=>s.trim()).filter(Boolean).map(t=>novoItemChecklist(t)):null;
+      const i=existente?lista.findIndex(o=>o.id===existente.id):-1;
+      if(i>=0){
+        const mesclada=impMesclar(lista[i],resto);
+        if(checklist&&checklist.length) mesclada.checklist=checklist;
+        lista[i]={...mesclada,atualizadaEm:agora};atualizados++;
+      }else{
+        const numero=resto.numero||gerarNumero();
+        numerosUsados.add(normalizarTextoEq(numero));
+        lista.unshift({id:idNovo('om'),numero,dataAbertura:dataLocalISO(),setor:'',solicitante:'',responsavel:'',
+          dataPrevista:'',hhPrevista:0,qtdTecnicos:1,hhRealizada:0,falha:'',materiais:'',observacaoAtividade:'',
+          tecnicoNome:'',tecnicoChapa:'',dataHoraInicio:'',dataHoraFim:'',execucao:'',
+          assinaturaExecutante:'',assinaturaConfirmada:false,assinaturaConfirmadaEm:'',
+          ...impMesclar({},resto),numero,checklist:checklist||[],criadaEm:agora,atualizadaEm:agora});
+        novos++;
+      }
+    });
+    if(!salvarOrdens(lista)) return null;
+    resumo.ordens={novos,atualizados};
+  }
+  marcarDadosAlterados('importacao-planilha');
+  return resumo;
+}
+
+// ---- Planilha modelo (.xlsx gerada pelo app) ----
+function impModeloAbas(){
+  const instrucoes=[
+    ['PCM Pro — Planilha modelo de importação'],
+    [''],
+    ['Como usar:'],
+    ['1. Preencha uma aba para cada cadastro: Equipamentos, Planos, Sobressalentes e Ordens. Não precisa preencher todas.'],
+    ['2. Apague as 2 linhas de exemplo de cada aba (começam com EXEMPLO). Se esquecer, o app ignora essas linhas e avisa na prévia.'],
+    ['3. Não mude o nome das colunas da primeira linha. Colunas com * são obrigatórias.'],
+    ['4. Datas em dd/mm/aaaa (ex.: 24/12/2026). Números podem usar vírgula (ex.: 2,5). Equipe: Mecânica ou Elétrica.'],
+    ['5. Tarefas/checklist e peças: separar os itens por | (ex.: Verificar óleo | Inspecionar correias). Peça: código x quantidade (ex.: ROL-6205 x2).'],
+    ['6. Salve o arquivo e suba em Configurações e Importação > Importar planilha. O app mostra uma prévia antes de gravar.'],
+    [''],
+    ['Regras: importar nunca apaga o que já existe. Equipamento atualiza pela tag, plano por código + equipamento,'],
+    ['peça pelo código e ordem pelo número da OM. Célula vazia não apaga o que já está cadastrado.'],
+    ['Antes de gravar, o app oferece o backup completo. Guarde esta planilha preenchida: ela serve para implantar em outro cliente.']
+  ];
+  const abas=[{nome:'Instruções',linhas:instrucoes}];
+  Object.values(IMP_ABAS).forEach(aba=>{
+    abas.push({nome:aba.rotulo,linhas:[aba.colunas.map(c=>c[1]),...aba.exemplos]});
+  });
+  return abas;
+}
+function baixarPlanilhaModelo(){
+  if(typeof XLSX==='undefined'){
+    alert('A biblioteca de planilha ainda não carregou. Conecte na internet uma vez e recarregue o app; depois ela fica guardada para uso offline.');
+    return;
+  }
+  const wb=XLSX.utils.book_new();
+  impModeloAbas().forEach(({nome,linhas})=>{
+    const ws=XLSX.utils.aoa_to_sheet(linhas);
+    ws['!cols']=linhas[0].map((_,i)=>({wch:Math.min(42,Math.max(16,...linhas.map(l=>String(l[i]??'').length+2)))}));
+    XLSX.utils.book_append_sheet(wb,ws,nome);
+  });
+  XLSX.writeFile(wb,'modelo-importacao-pcm-pro.xlsx');
+}
+
+// ---- Leitura do arquivo (.xlsx via SheetJS, .csv próprio) ----
+function impParseCSV(texto){
+  const primeiraLinha=String(texto).split(/\r?\n/)[0]||'';
+  const sep=(primeiraLinha.match(/;/g)||[]).length>=(primeiraLinha.match(/,/g)||[]).length?';':',';
+  const linhas=[]; let linha=[],campo='',aspas=false;
+  const s=String(texto).replace(/^\uFEFF/,'');
+  for(let i=0;i<s.length;i++){
+    const c=s[i];
+    if(aspas){
+      if(c==='"'){ if(s[i+1]==='"'){campo+='"';i++;} else aspas=false; }
+      else campo+=c;
+    }else if(c==='"'&&campo===''){ aspas=true; }
+    else if(c===sep){ linha.push(campo); campo=''; }
+    else if(c==='\n'||c==='\r'){
+      if(c==='\r'&&s[i+1]==='\n') i++;
+      linha.push(campo); campo=''; linhas.push(linha); linha=[];
+    }else campo+=c;
+  }
+  if(campo!==''||linha.length){ linha.push(campo); linhas.push(linha); }
+  return linhas;
+}
+function impAbaDoCSV(linhas){
+  // CSV tem uma aba só: descobre pelo cabeçalho qual cadastro é.
+  let melhor=null;
+  Object.keys(IMP_ABAS).forEach(aba=>{
+    const mapa=impMapearCabecalho(aba,linhas[0]||[]);
+    const pontos=Object.keys(mapa).length;
+    if(pontos>=2&&(!melhor||pontos>melhor.pontos)) melhor={aba,pontos};
+  });
+  return melhor?melhor.aba:null;
+}
+function impLerArquivo(event){
+  const file=event.target.files&&event.target.files[0];
+  event.target.value='';
+  if(!file) return;
+  if(!usuarioAtual){alert('Entre no sistema para importar.');return;}
+  const nome=file.name.toLowerCase();
+  const mostrarErro=msg=>{ impPreviaAtual=null; impRenderizarPrevia(null,msg); };
+  if(nome.endsWith('.csv')){
+    const reader=new FileReader();
+    reader.onload=()=>{
+      try{
+        const linhas=impParseCSV(reader.result);
+        const aba=impAbaDoCSV(linhas);
+        if(!aba){mostrarErro('Não reconheci o cabeçalho do CSV. Use uma aba da planilha modelo salva como CSV, sem mudar os nomes das colunas.');return;}
+        impPreviaAtual=impAnalisarPlanilha({[aba]:linhas});
+        impRenderizarPrevia(impPreviaAtual);
+      }catch(e){ mostrarErro('Não consegui ler o CSV: '+e.message); }
+    };
+    reader.readAsText(file,'UTF-8');
+    return;
+  }
+  if(nome.endsWith('.xlsx')||nome.endsWith('.xls')){
+    if(typeof XLSX==='undefined'){
+      mostrarErro('A biblioteca de planilha ainda não carregou. Conecte na internet uma vez e recarregue o app; depois ela fica guardada para uso offline.');
+      return;
+    }
+    const reader=new FileReader();
+    reader.onload=()=>{
+      try{
+        const wb=XLSX.read(new Uint8Array(reader.result),{type:'array',cellDates:true});
+        const abas={};
+        wb.SheetNames.forEach(nomeAba=>{
+          const chave=Object.keys(IMP_ABAS).find(a=>impNorm(IMP_ABAS[a].rotulo)===impNorm(nomeAba));
+          if(!chave) return; // Instruções e abas extras são ignoradas
+          abas[chave]=XLSX.utils.sheet_to_json(wb.Sheets[nomeAba],{header:1,defval:'',raw:true});
+        });
+        if(!Object.keys(abas).length){
+          mostrarErro('Não achei as abas Equipamentos, Planos, Sobressalentes ou Ordens neste arquivo. Use a planilha modelo baixada do app.');
+          return;
+        }
+        impPreviaAtual=impAnalisarPlanilha(abas);
+        impRenderizarPrevia(impPreviaAtual);
+      }catch(e){ mostrarErro('Não consegui ler a planilha: '+e.message); }
+    };
+    reader.readAsArrayBuffer(file);
+    return;
+  }
+  mostrarErro('Formato não aceito. Suba a planilha modelo em .xlsx ou um .csv.');
+}
+function impRenderizarPrevia(previa,erro){
+  const area=document.getElementById('imp-previa');
+  if(!area) return;
+  if(erro){ area.innerHTML=`<div class="imp-erro"><i class="fas fa-exclamation-triangle"></i> ${escapeHtml(erro)}</div>`; return; }
+  if(!previa){ area.innerHTML=''; return; }
+  const linhasAbas=Object.keys(IMP_ABAS).map(aba=>{
+    const r=previa.abas[aba];
+    if(!r) return '';
+    const novos=r.validos.filter(v=>!v.existente).length;
+    const atualizam=r.validos.length-novos;
+    return `<tr><td><strong>${IMP_ABAS[aba].rotulo}</strong></td><td>${novos} novo(s)</td><td>${atualizam} atualiza(m)</td><td>${r.erros.length?`<span class="imp-erro-txt">${r.erros.length} erro(s)</span>`:'—'}</td><td>${r.exemplos?r.exemplos+' exemplo(s) ignorado(s)':'—'}</td></tr>`;
+  }).join('');
+  const erros=Object.keys(IMP_ABAS).flatMap(aba=>(previa.abas[aba]?.erros||[]).map(e=>`${IMP_ABAS[aba].rotulo} — ${e}`));
+  area.innerHTML=`<div class="imp-previa-box">
+    <h4><i class="fas fa-search"></i> Prévia da importação — nada foi gravado ainda</h4>
+    <div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Aba</th><th>Novos</th><th>Atualizam</th><th>Erros</th><th>Exemplos</th></tr></thead><tbody>${linhasAbas}</tbody></table></div>
+    ${previa.totalExemplos?`<p class="imp-aviso"><i class="fas fa-info-circle"></i> ${previa.totalExemplos} linha(s) de exemplo do modelo foram ignoradas. Apague-as da planilha quando puder.</p>`:''}
+    ${erros.length?`<p class="imp-aviso"><strong>Linhas com erro não entram</strong> (as demais importam normalmente). Corrija na planilha e importe de novo se quiser:</p><ul class="imp-lista-erros">${erros.slice(0,30).map(e=>`<li>${escapeHtml(e)}</li>`).join('')}${erros.length>30?`<li>... e mais ${erros.length-30} erro(s).</li>`:''}</ul>`:''}
+    <p class="text-muted"><small>Importar nunca apaga o que já existe: só adiciona ou atualiza. Antes de gravar, o app baixa o backup completo para você poder voltar atrás.</small></p>
+    <div class="om-actions">
+      <button class="btn btn-success" onclick="impConfirmarImportacao()" ${previa.totalValidos?'':'disabled'}><i class="fas fa-file-import"></i> Confirmar importação (${previa.totalValidos} registro(s))</button>
+      <button class="btn btn-outline-light" onclick="impCancelarPrevia()">Cancelar</button>
+    </div></div>`;
+  area.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function impCancelarPrevia(){ impPreviaAtual=null; impRenderizarPrevia(null); }
+function impConfirmarImportacao(){
+  if(!impPreviaAtual||!impPreviaAtual.totalValidos) return;
+  if(!confirm(`Importar ${impPreviaAtual.totalValidos} registro(s) da planilha?\n\nAntes de gravar, o app baixa o backup completo (JSON) dos dados atuais. Guarde esse arquivo: é ele que permite voltar atrás.\n\nOK = baixar backup e importar\nCancelar = não importar`)) return;
+  fazerBackupCompleto();
+  const resumo=impAplicarPrevia(impPreviaAtual);
+  impPreviaAtual=null;
+  if(!resumo){ impRenderizarPrevia(null,'Não consegui gravar a importação (espaço do navegador?). Seus dados anteriores continuam como estavam; confira e tente de novo.'); return; }
+  const partes=Object.entries(resumo).map(([aba,r])=>`${IMP_ABAS[aba].rotulo}: ${r.novos} novo(s), ${r.atualizados} atualizado(s)`);
+  const area=document.getElementById('imp-previa');
+  if(area) area.innerHTML=`<div class="imp-sucesso"><i class="fas fa-check-circle"></i> <strong>Importação concluída.</strong> ${escapeHtml(partes.join(' · '))}. Confira nas telas de cada cadastro e faça um novo backup quando terminar de conferir.</div>`;
+  ['renderizarEquipamentos','renderizarPlanos','renderizarOrdens','renderizarProgramacao','renderizarSobressalentes']
+    .forEach(f=>{ if(typeof window[f]==='function') window[f](); });
+  atualizarBackupUI();
+}

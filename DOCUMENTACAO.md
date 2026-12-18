@@ -22,7 +22,7 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 - [Indicadores](#indicadores)
 - [Anotações](#anotacoes)
 - [Histórico](#historico)
-- [Configurações](#config)
+- [Configurações e Importação](#config)
 - [Documentação](#documentacao)
 - [Agenda PCM](#agenda)
 - [Códigos Python](#codigos)
@@ -297,9 +297,9 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 
 - Limpar apaga todos os cálculos e zera os cards do Dashboard. Faça backup antes.
 
-## Configurações {#config}
+## Configurações e Importação {#config}
 
-**Para que serve:** Ver o usuário, cuidar do backup completo e limpar dados quando necessário.
+**Para que serve:** Ver o usuário, cuidar do backup completo, importar a planilha que alimenta o sistema e limpar dados quando necessário.
 
 ### Como usar
 
@@ -307,6 +307,10 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 2. Em Backup completo, escolha o lembrete por tempo: 1 dia, 7 dias, 15 dias ou Desligado. O padrão é 7 dias.
 3. Clique em Fazer backup agora para baixar o arquivo backup-pcm-AAAA-MM-DD.json e guarde fora do aparelho.
 4. Para voltar os dados, clique em Restaurar backup, escolha o arquivo JSON e decida: JUNTAR com os dados atuais ou Substituir todos.
+5. Importar planilha: clique em Baixar planilha modelo e guarde o arquivo modelo-importacao-pcm-pro.xlsx no seu aparelho. Ele tem as abas Instruções, Equipamentos, Planos, Sobressalentes e Ordens, cada uma com as colunas certas e 2 linhas de exemplo. A mesma planilha modelo também fica guardada junto da cópia do projeto.
+6. Preencha no Excel as abas que quiser (não precisa preencher todas), apague as linhas de exemplo e salve. Datas em dd/mm/aaaa, números com vírgula (2,5) e equipe Mecânica/Elétrica com ou sem acento são aceitos. Tarefas/checklist e peças separam os itens por |; peça vai como código x quantidade.
+7. Clique em Subir planilha preenchida (.xlsx ou .csv de uma aba do modelo) e confira a prévia: quantos registros são novos, quantos atualizam os existentes e quais linhas têm erro. Nada é gravado na prévia.
+8. Confirmando, o app primeiro baixa o backup completo dos dados atuais e depois grava. Guarde esse backup: é ele que permite voltar atrás.
 
 ### Regras importantes
 
@@ -315,6 +319,10 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 - Lembrar amanhã adia o aviso até o dia seguinte; fazer o backup limpa o aviso. O aviso de dados novos aparece mesmo com o lembrete por tempo desligado.
 - Restaurar juntando não duplica equipamento de mesma tag nem plano de mesmo código + equipamento.
 - Exportar todos os dados baixa somente o histórico de indicadores em JSON; para levar tudo, use o backup completo.
+- Importar nunca apaga o que já existe: só adiciona ou atualiza — equipamento pela tag, plano por código + equipamento, peça pelo código e ordem pelo número da OM (ordem sem número ganha o próximo número livre; para atualizar uma ordem na reimportação, informe o número dela). Célula vazia na planilha não apaga o que já está cadastrado.
+- Linha de exemplo esquecida na planilha (começa com EXEMPLO) é ignorada e avisada na prévia. Linha com erro (tag repetida no arquivo, FT vazio, data ou equipe inválida) não entra; as demais importam normalmente.
+- Estoque de peça que muda na importação gera movimentação de ajuste no histórico da peça; peça nova com estoque gera a entrada inicial.
+- Depois de importar, o aviso de dados novos chama o backup de novo: confira os cadastros e faça o backup com os dados já importados.
 
 ### Cuidados
 
