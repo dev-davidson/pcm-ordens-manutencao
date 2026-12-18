@@ -3026,31 +3026,20 @@ function filtrarDocumentacao(termo){
 // novos/atualizações/erros e só grava ao confirmar, depois de oferecer o
 // backup completo. Importar nunca apaga: só adiciona ou atualiza.
 const IMP_ABAS = {
+  // Colunas do modelo aprovado por Davidson em 18/12/2026
+  // (pcm-pro-planilha-modelo-importacao.xlsx). A importação também aceita
+  // colunas extras opcionais (ex.: Número da OM, Checklist) se ele adicionar.
   equipamentos: { rotulo: 'Equipamentos', colunas: [
-    ['tag','Tag / Código *',['tag','codigo','tag codigo']],
-    ['nome','Nome / Descrição',['nome descricao','nome','descricao','equipamento']],
-    ['area','Área / Local',['area','local','setor','area local']],
+    ['tag','TAG *',['tag','codigo','tag codigo']],
+    ['nome','Nome',['nome','nome descricao','descricao','equipamento']],
+    ['area','Área/Local',['area local','area','local','setor']],
     ['criticidade','Criticidade',['criticidade']],
-    ['fabricanteModelo','Fabricante / Modelo',['fabricante modelo','fabricante','modelo']],
+    ['fabricanteModelo','Fabricante/Modelo',['fabricante modelo','fabricante','modelo']],
     ['ano','Ano',['ano']],
     ['observacoes','Observações',['observacoes','obs']]
   ], exemplos: [
-    ['EXEMPLO-PR-01','[EXEMPLO] Prensa Hidráulica 100t','Prensas','Alta','Fabricante X / Modelo Y',2018,'Apague esta linha de exemplo'],
-    ['EXEMPLO-CM-02','[EXEMPLO] Compressor de ar','Utilidades','Média','',2020,'']
-  ]},
-  planos: { rotulo: 'Planos', colunas: [
-    ['codigo','Código do plano *',['codigo do plano','codigo','plano','manutencao']],
-    ['equipamento','Equipamento (tag) *',['equipamento tag','equipamento','tag']],
-    ['descricao','Descrição',['descricao','servico']],
-    ['equipe','Equipe',['equipe']],
-    ['ft','FT (dias) *',['ft dias','ft','faixa de tempo']],
-    ['hhPrevista','HH prevista (h)',['hh prevista h','hh prevista','tempo estimado']],
-    ['ultimaData','Data da última manutenção',['data da ultima manutencao','ultima manutencao','ultima data']],
-    ['tarefas','Tarefas (separar por |)',['tarefas separar por','tarefas','checklist']],
-    ['pecasNecessarias','Peças necessárias (código x qtd, separar por |)',['pecas necessarias codigo x qtd separar por','pecas necessarias','pecas','materiais']]
-  ], exemplos: [
-    ['EXEMPLO-PM-001','EXEMPLO-PR-01','[EXEMPLO] Inspeção e lubrificação geral','Mecânica',90,'2,5','10/10/2026','Verificar nível de óleo | Inspecionar correias | Limpar e lubrificar','ROL-6205 x2 | OLEO-68 x5'],
-    ['EXEMPLO-PM-002','EXEMPLO-CM-02','[EXEMPLO] Troca de filtro','Elétrica',30,1,'20/11/2026','Desligar e bloquear | Trocar filtro | Testar partida','']
+    ['EXEMPLO-PR-01','Prensa Hidráulica','Utilidades','Alta','Fabricante X / Modelo Y',2018,'Apagar esta linha de exemplo'],
+    ['EXEMPLO-COMP-01','Compressor de Ar','Casa de Máquinas','Média','',2020,'Apagar esta linha de exemplo']
   ]},
   sobressalentes: { rotulo: 'Sobressalentes', colunas: [
     ['codigo','Código *',['codigo','peca']],
@@ -3058,41 +3047,55 @@ const IMP_ABAS = {
     ['unidade','Unidade',['unidade','un']],
     ['estoque','Estoque atual',['estoque atual','estoque']],
     ['minimo','Estoque mínimo',['estoque minimo','minimo']],
-    ['local','Local onde está guardada',['local onde esta guardada','local']],
-    ['equipamentos','Equipamentos (tags)',['equipamentos tags','equipamentos','equipamento']],
+    ['local','Local guardado',['local guardado','local onde esta guardada','local']],
+    ['equipamentos','Equipamentos (TAGs)',['equipamentos tags','equipamentos','equipamento']],
     ['fornecedor','Fornecedor',['fornecedor']],
     ['preco','Preço estimado (R$)',['preco estimado r','preco estimado','preco']],
     ['observacoes','Observações',['observacoes','obs']]
   ], exemplos: [
-    ['EXEMPLO-ROL-6205','[EXEMPLO] Rolamento 6205 ZZ','un',4,2,'Almoxarifado, prateleira B3','EXEMPLO-PR-01','SKF','45,90','Apague esta linha de exemplo'],
-    ['EXEMPLO-OLEO-68','[EXEMPLO] Óleo hidráulico ISO 68','L',20,10,'Almoxarifado','EXEMPLO-CM-02','','18,50','']
+    ['EXEMPLO-ROL-001','Rolamento 6205','un',4,2,'Almoxarifado A1','EXEMPLO-PR-01','',85.9,'Apagar esta linha de exemplo'],
+    ['EXEMPLO-SEL-001','Selo mecânico','un',1,2,'Almoxarifado B2','EXEMPLO-COMP-01','',320,'Apagar esta linha de exemplo']
+  ]},
+  planos: { rotulo: 'Planos', colunas: [
+    ['codigo','Código do plano *',['codigo do plano','codigo','plano','manutencao']],
+    ['equipamento','Equipamento (TAG) *',['equipamento tag','equipamento','tag']],
+    ['equipe','Equipe',['equipe']],
+    ['descricao','Descrição',['descricao','servico']],
+    ['ft','FT (dias) *',['ft dias','ft','faixa de tempo']],
+    ['hhPrevista','HH prevista (h)',['hh prevista h','hh prevista','tempo estimado']],
+    ['ultimaData','Data da última manutenção',['data da ultima manutencao','ultima manutencao','ultima data']],
+    ['tarefas','Tarefas / Checklist',['tarefas checklist','tarefas separar por','tarefas','checklist']],
+    ['pecasNecessarias','Peças necessárias',['pecas necessarias codigo x qtd separar por','pecas necessarias','pecas','materiais']]
+  ], exemplos: [
+    ['EXEMPLO-PREV-001','EXEMPLO-PR-01','Mecânica','Preventiva mensal da prensa',30,2.5,'01/12/2026','Inspecionar vazamentos\nLubrificar guias\nTestar segurança','EXEMPLO-ROL-001;1'],
+    ['EXEMPLO-PREV-002','EXEMPLO-COMP-01','Elétrica','Inspeção elétrica do compressor',90,1.5,'15/11/2026','Medir corrente\nReapertar conexões','']
   ]},
   ordens: { rotulo: 'Ordens', colunas: [
-    ['numero','Número da OM',['numero da om','numero','om','ordem']],
     ['dataAbertura','Data de abertura',['data de abertura','abertura']],
-    ['equipamento','Equipamento / Tag *',['equipamento tag','equipamento','tag']],
-    ['setor','Setor / Área',['setor area','setor','area']],
+    ['equipamento','Equipamento / TAG *',['equipamento tag','equipamento','tag']],
+    ['setor','Setor',['setor area','setor','area']],
     ['tipo','Tipo',['tipo','tipo de manutencao']],
     ['prioridade','Prioridade',['prioridade']],
     ['solicitante','Solicitante',['solicitante','origem']],
-    ['responsavel','Responsável / Equipe',['responsavel equipe','responsavel','equipe']],
+    ['responsavel','Responsável/Equipe',['responsavel equipe','responsavel','equipe']],
     ['status','Status',['status']],
     ['dataPrevista','Data prevista',['data prevista','prevista']],
     ['hhPrevista','HH prevista (h)',['hh prevista h','hh prevista']],
-    ['qtdTecnicos','Quantidade de técnicos',['quantidade de tecnicos','tecnicos','qtd tecnicos']],
-    ['hhRealizada','HH realizada',['hh realizada']],
+    ['qtdTecnicos','Qtd. técnicos',['qtd tecnicos','quantidade de tecnicos','tecnicos']],
     ['descricao','Descrição do serviço *',['descricao do servico','descricao','servico']],
-    ['checklist','Checklist (separar por |)',['checklist separar por','checklist','tarefas']],
-    ['falha','Falha / necessidade',['falha necessidade','falha']],
-    ['materiais','Materiais necessários',['materiais necessarios','materiais']],
+    ['falha','Falha/Necessidade',['falha necessidade','falha']],
+    ['materiais','Materiais/Recursos',['materiais recursos','materiais necessarios','materiais']],
+    // Colunas extras opcionais (não vão no modelo; aceitas se ele adicionar):
+    ['numero','Número da OM',['numero da om','numero','om','ordem']],
+    ['checklist','Checklist',['checklist separar por','checklist','tarefas']],
+    ['hhRealizada','HH realizada',['hh realizada']],
     ['tecnicoNome','Nome do técnico',['nome do tecnico','tecnico']],
     ['tecnicoChapa','Chapa / matrícula',['chapa matricula','chapa']],
     ['dataHoraInicio','Início (data e hora)',['inicio data e hora','inicio']],
     ['dataHoraFim','Término (data e hora)',['termino data e hora','termino','fim']],
     ['execucao','Serviço executado',['servico executado','execucao']]
-  ], exemplos: [
-    ['EXEMPLO-OM-0001','17/12/2026','EXEMPLO-PR-01','Prensas','Preventiva','Média','PCM','Mecânica','Planejada','24/12/2026','1,5',2,'','[EXEMPLO] Preventiva da prensa','Verificar gazeta | Verificar nível de óleo | Reaperto dos parafusos','','ROL-6205;2','','','','',''],
-    ['','17/12/2026','EXEMPLO-CM-02','Utilidades','Corretiva','Alta','Produção','Elétrica','Aberta','18/12/2026',2,1,'','[EXEMPLO] Compressor desarmando','Testar partida | Medir corrente','Desarma na partida','','','','','','']
+  ], colunasModelo: 14, exemplos: [
+    ['18/12/2026','EXEMPLO-PR-01 - Prensa Hidráulica','Utilidades','Corretiva','Alta','','Mecânica','Aberta','19/12/2026',2.5,2,'Trocar rolamento','Ruído anormal','EXEMPLO-ROL-001;1']
   ]}
 };
 let impPreviaAtual = null;
@@ -3225,12 +3228,12 @@ function impValidarPlanos(regs){
     if(impTexto(r.hhPrevista)!==''&&(hh===null||hh<0)){erros.push(`Linha ${r._linha}: HH prevista inválida (“${impTexto(r.hhPrevista)}”).`);return;}
     const ultima=impData(r.ultimaData);
     if(ultima.erro){erros.push(`Linha ${r._linha}: ${ultima.erro}.`);return;}
-    const pecas=impTexto(r.pecasNecessarias).split('|').map(s=>s.trim()).filter(Boolean)
+    const pecas=impTexto(r.pecasNecessarias).split(/[|\r\n]+/).map(s=>s.trim()).filter(Boolean)
       .map(s=>{const m=s.match(/^(.+?)\s*(?:x|\*|;|:)\s*(\d+(?:[.,]\d+)?)$/i);return m?`${m[1].trim()};${String(impNumero(m[2])).replace('.',',')}`:s;}).join('\n');
     validos.push({existente:existentes.get(chave)||null,dados:{
       codigo,equipamento,descricao:impTexto(r.descricao),equipe:equipe||'',
       ft,hhPrevista:hh,ultimaData:ultima.iso,
-      tarefas:impTexto(r.tarefas).split('|').map(s=>s.trim()).filter(Boolean).join('\n'),
+      tarefas:impTexto(r.tarefas).split(/[|\r\n]+/).map(s=>s.trim()).filter(Boolean).join('\n'),
       pecasNecessarias:pecas}});
   });
   return {validos,erros,exemplos};
@@ -3277,7 +3280,7 @@ function impValidarOrdens(regs){
     }
     const tipo=impTexto(r.tipo)?achaLista(tipos,r.tipo):'Corretiva';
     if(!tipo){erros.push(`Linha ${r._linha}: tipo inválido (“${impTexto(r.tipo)}”) — use ${tipos.join(', ')}.`);return;}
-    const prioridade=impTexto(r.prioridade)?achaLista(prioridades,r.prioridade):'Média';
+    const prioridade=impTexto(r.prioridade)?(impNorm(r.prioridade)==='urgente'?'Crítica':achaLista(prioridades,r.prioridade)):'Média';
     if(!prioridade){erros.push(`Linha ${r._linha}: prioridade inválida (“${impTexto(r.prioridade)}”).`);return;}
     const status=impTexto(r.status)?achaLista(statusLista,r.status):'Aberta';
     if(!status){erros.push(`Linha ${r._linha}: status inválido (“${impTexto(r.status)}”) — use ${statusLista.join(', ')}.`);return;}
@@ -3394,7 +3397,7 @@ function impAplicarPrevia(previa){
     };
     previa.abas.ordens.validos.forEach(({dados,existente})=>{
       const {checklistTexto,...resto}=dados;
-      const checklist=checklistTexto?checklistTexto.split('|').map(s=>s.trim()).filter(Boolean).map(t=>novoItemChecklist(t)):null;
+      const checklist=checklistTexto?checklistTexto.split(/[|\r\n]+/).map(s=>s.trim()).filter(Boolean).map(t=>novoItemChecklist(t)):null;
       const i=existente?lista.findIndex(o=>o.id===existente.id):-1;
       if(i>=0){
         const mesclada=impMesclar(lista[i],resto);
@@ -3423,21 +3426,19 @@ function impModeloAbas(){
   const instrucoes=[
     ['PCM Pro — Planilha modelo de importação'],
     [''],
-    ['Como usar:'],
-    ['1. Preencha uma aba para cada cadastro: Equipamentos, Planos, Sobressalentes e Ordens. Não precisa preencher todas.'],
-    ['2. Apague as 2 linhas de exemplo de cada aba (começam com EXEMPLO). Se esquecer, o app ignora essas linhas e avisa na prévia.'],
-    ['3. Não mude o nome das colunas da primeira linha. Colunas com * são obrigatórias.'],
-    ['4. Datas em dd/mm/aaaa (ex.: 24/12/2026). Números podem usar vírgula (ex.: 2,5). Equipe: Mecânica ou Elétrica.'],
-    ['5. Tarefas/checklist e peças: separar os itens por | (ex.: Verificar óleo | Inspecionar correias). Peça: código x quantidade (ex.: ROL-6205 x2).'],
-    ['6. Salve o arquivo e suba em Configurações e Importação > Importar planilha. O app mostra uma prévia antes de gravar.'],
+    ['Como usar: preencha uma aba de cada vez. Colunas com * são obrigatórias. Apague as linhas de EXEMPLO antes de importar (se esquecer, o app ignora essas linhas e avisa na prévia).'],
+    ['Ordem recomendada: 1) Equipamentos  2) Sobressalentes  3) Planos  4) Ordens (opcional).'],
+    ['Na importação, o app mostra prévia com novos, atualizações e erros antes de gravar; importar não apaga o que já existe — atualiza pela TAG/código; e baixa o backup completo antes de gravar.'],
     [''],
-    ['Regras: importar nunca apaga o que já existe. Equipamento atualiza pela tag, plano por código + equipamento,'],
-    ['peça pelo código e ordem pelo número da OM. Célula vazia não apaga o que já está cadastrado.'],
-    ['Antes de gravar, o app oferece o backup completo. Guarde esta planilha preenchida: ela serve para implantar em outro cliente.']
+    ['Equipamentos: só a TAG é obrigatória. Criticidade: Alta, Média ou Baixa.'],
+    ['Planos: código + equipamento + FT (dias) são a chave. Quem manda na periodicidade é o FT. Tarefas/checklist: uma tarefa por linha dentro da célula (Alt+Enter). Peças necessárias: uma por linha no formato CODIGO;QUANTIDADE.'],
+    ['Sobressalentes: código e descrição obrigatórios. Equipamentos ligados: TAGs separadas por vírgula.'],
+    ['Ordens: aba opcional, pensada para ordens abertas/planejadas na implantação. O número OM é gerado pelo app. HH prevista em horas decimais (2,5 = 2h30).'],
+    ['Datas no formato dd/mm/aaaa. Não mude o nome das abas nem das colunas. Guarde esta planilha preenchida: ela serve para implantar em outro cliente.']
   ];
   const abas=[{nome:'Instruções',linhas:instrucoes}];
   Object.values(IMP_ABAS).forEach(aba=>{
-    abas.push({nome:aba.rotulo,linhas:[aba.colunas.map(c=>c[1]),...aba.exemplos]});
+    abas.push({nome:aba.rotulo,linhas:[aba.colunas.slice(0,aba.colunasModelo||aba.colunas.length).map(c=>c[1]),...aba.exemplos]});
   });
   return abas;
 }
@@ -3452,7 +3453,7 @@ function baixarPlanilhaModelo(){
     ws['!cols']=linhas[0].map((_,i)=>({wch:Math.min(42,Math.max(16,...linhas.map(l=>String(l[i]??'').length+2)))}));
     XLSX.utils.book_append_sheet(wb,ws,nome);
   });
-  XLSX.writeFile(wb,'modelo-importacao-pcm-pro.xlsx');
+  XLSX.writeFile(wb,'pcm-pro-planilha-modelo-importacao.xlsx');
 }
 
 // ---- Leitura do arquivo (.xlsx via SheetJS, .csv próprio) ----
