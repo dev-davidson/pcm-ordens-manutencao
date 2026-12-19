@@ -2907,7 +2907,7 @@ function gerarMapa52(){
   html+='</tr></thead><tbody>';
   linhas.forEach(d=>{
     html+=`<tr><td><strong>${d.plano} • ${d.equipamento}</strong><br><small>${d.descricao} • FT ${d.ft} • ${d.equipe}</small></td>`;
-    for(let i=1;i<=52;i++)html+=`<td><span class="mapa52-cell${d.semanas.has(i)?(d.equipe==='Elétrica'?' on-ele':' on-mec'):''}" style="background:${d.semanas.has(i)?(d.equipe==='Elétrica'?'#f97316':'#172554'):'#1e293b'}"></span></td>`;
+    for(let i=1;i<=52;i++)html+=`<td><span class="mapa52-cell${d.semanas.has(i)?(d.equipe==='Elétrica'?' on-ele':' on-mec'):''}"></span></td>`;
     html+='</tr>';
   });
   html+='</tbody></table>';

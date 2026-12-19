@@ -1593,7 +1593,7 @@ label,
 .mapa52-table th,.mapa52-table td{padding:5px 3px;border-bottom:1px solid #1e293b;text-align:center;font-size:.78rem;color:#cbd5e1}
 .mapa52-table th:first-child,.mapa52-table td:first-child{text-align:left;min-width:300px;color:#f1f5f9}
 .mapa52-cell{display:inline-block;width:20px;height:20px;border-radius:6px;background:#1e293b;vertical-align:middle}
-.mapa52-cell.on-mec{background:#172554}
+.mapa52-cell.on-mec{background:#1d4ed8 !important}
 .mapa52-cell.on-ele{background:#f97316}
 
 /* ===== Equipamentos (cadastro de ativos) — layout preto, padrão Mapa 52 Semanas ===== */
