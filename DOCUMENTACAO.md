@@ -131,13 +131,13 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 
 ### Como usar
 
-1. Clique em Nova ordem. O número OM-ano-0001 é gerado sozinho.
+1. Clique em Nova ordem. O número interno OM-ano-0001 é gerado sozinho. Se a ordem veio de outro sistema (ex.: TOTVS), preencha também o campo Número externo (TOTVS/outro sistema): ele aparece na lista junto do interno, na folha impressa e no CSV, e a busca encontra a ordem pelos dois números. Empresa sem sistema nenhum: deixe o externo vazio e use só o interno. Não dá para repetir o mesmo número externo em duas ordens.
 2. Preencha data de abertura, equipamento/TAG, setor, tipo, prioridade, solicitante, responsável/equipe, status, data prevista, HH prevista (tempo do serviço), quantidade de técnicos e descrição do serviço. A tela mostra a HH total calculada: HH prevista × técnicos (ex.: 2,5h × 2 técnicos = 5,0 HH). Falha/necessidade e materiais/recursos ajudam a preparar o serviço.
-3. Salve. Busque por OM, equipamento ou descrição e filtre por status, tipo e equipe. A lista mostra a equipe de cada ordem (Mecânica azul, Elétrica laranja) e a HH total; os cards de ordens abertas e HH em aberto trazem a quebra por equipe.
+3. Salve. Busque por OM, número externo (TOTVS), equipamento ou descrição e filtre por status, tipo e equipe. A lista mostra a equipe de cada ordem (Mecânica azul, Elétrica laranja) e a HH total; os cards de ordens abertas e HH em aberto trazem a quebra por equipe.
 4. No ícone de editar, atualize a ordem; no de imprimir, abra a folha A4 da OM para imprimir/salvar em PDF; no de excluir, apague a ordem.
 5. Marque o checklist da ordem tarefa por tarefa, conforme for executando: a barra mostra o progresso (ex.: 3 de 7). Marcar numa ordem já salva grava na hora e chama o aviso de backup. Ordem gerada de plano já nasce com as tarefas do plano como checklist marcável; em ordem manual, adicione/remova tarefas no formulário (campo Nova tarefa + Adicionar tarefa).
 6. Na conclusão, transcreva o apontamento do técnico: atividade/observação, nome, chapa/matrícula, data e hora de início e término, HH realizada e serviço executado/pendências. Mude o status para Concluída ou Encerrada e salve.
-7. Exportar CSV baixa as ordens, com progresso e itens do checklist.
+7. Exportar CSV baixa as ordens, com número interno, número externo, progresso e itens do checklist.
 
 ### Regras importantes
 
@@ -311,7 +311,7 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 6. Preencha no Excel as abas que quiser (não precisa preencher todas), apague as linhas de exemplo e salve. Datas em dd/mm/aaaa, números com vírgula (2,5) e equipe Mecânica/Elétrica com ou sem acento são aceitos. Tarefas/checklist e peças separam os itens por |; peça vai como código x quantidade.
 7. Clique em Subir planilha preenchida (.xlsx ou .csv de uma aba do modelo) e confira a prévia: quantos registros são novos, quantos atualizam os existentes e quais linhas têm erro. Nada é gravado na prévia.
 8. Confirmando, o app primeiro baixa o backup completo dos dados atuais e depois grava. Guarde esse backup: é ele que permite voltar atrás.
-9. Revisar em lote (exportar → revisar → subir): clique em Exportar planilha com os dados atuais para baixar pcm-pro-dados-AAAA-MM-DD.xlsx com os cadastros de agora — Equipamentos, Sobressalentes, Planos e Ordens abertas/planejadas (com número da OM, para atualizar sem duplicar), sem linhas de exemplo. Revise no Excel, salve e suba o arquivo de volta em Subir planilha preenchida: a prévia mostra só atualizações, zero novos e nada duplica; tarefa de checklist já marcada continua marcada. Poucos planos, altere direto no app; muitos, revise no Excel.
+9. Revisar em lote (exportar → revisar → subir): clique em Exportar planilha com os dados atuais para baixar pcm-pro-dados-AAAA-MM-DD.xlsx com os cadastros de agora — Equipamentos, Sobressalentes, Planos e Ordens abertas/planejadas (com número externo e número interno, para atualizar sem duplicar), sem linhas de exemplo. Revise no Excel, salve e suba o arquivo de volta em Subir planilha preenchida: a prévia mostra só atualizações, zero novos e nada duplica; tarefa de checklist já marcada continua marcada. Poucos planos, altere direto no app; muitos, revise no Excel.
 
 ### Regras importantes
 
@@ -320,7 +320,7 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 - Lembrar amanhã adia o aviso até o dia seguinte; fazer o backup limpa o aviso. O aviso de dados novos aparece mesmo com o lembrete por tempo desligado.
 - Restaurar juntando não duplica equipamento de mesma tag nem plano de mesmo código + equipamento.
 - Exportar todos os dados baixa somente o histórico de indicadores em JSON; para levar tudo, use o backup completo.
-- Importar nunca apaga o que já existe: só adiciona ou atualiza — equipamento pela tag, plano por código + equipamento, peça pelo código e ordem pelo número da OM (ordem sem número ganha o próximo número livre; para atualizar uma ordem na reimportação, informe o número dela). Célula vazia na planilha não apaga o que já está cadastrado.
+- Importar nunca apaga o que já existe: só adiciona ou atualiza — equipamento pela tag, plano por código + equipamento, peça pelo código e ordem pelo número externo (TOTVS) ou pelo número interno (PCM Pro). Na aba Ordens, a coluna Número da ordem (externo/TOTVS) é opcional (cabeçalhos antigos numero/om/ordem também são aceitos e caem nela): preenchida, o valor fica como número externo da ordem e reimportar o mesmo número atualiza sem duplicar (número externo repetido no arquivo é erro de linha); vazia, a ordem vive só pelo número interno OM-ano-0001, sempre gerado pelo app. A planilha exportada traz as duas colunas (externo e interno) para a revisão em lote atualizar sem duplicar. Célula vazia na planilha não apaga o que já está cadastrado.
 - Linha de exemplo esquecida na planilha (começa com EXEMPLO) é ignorada e avisada na prévia. Linha com erro (tag repetida no arquivo, FT vazio, data ou equipe inválida) não entra; as demais importam normalmente.
 - Estoque de peça que muda na importação gera movimentação de ajuste no histórico da peça; peça nova com estoque gera a entrada inicial.
 - Depois de importar, o aviso de dados novos chama o backup de novo: confira os cadastros e faça o backup com os dados já importados.

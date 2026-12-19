@@ -2047,7 +2047,8 @@ function novaOrdemManutencao(id=null){
  const v=(k)=>escapeHtml(atual?.[k]??'');
  area.innerHTML=`<section class="om-form" id="om-editor"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><h3><i class="fas fa-clipboard-list"></i> ${atual?'Editar ordem':'Nova Ordem de Manutenção'}</h3><button class="btn btn-sm btn-outline-light" onclick="fecharFormOM()">Fechar</button></div>
  <form id="form-om" data-ordem-id="${atual?atual.id:''}" onsubmit="salvarOrdemManutencao(event, ${atual?`'${atual.id}'`:'null'})"><div class="om-form-grid">
- <div><label>Número da OM</label><input class="form-control" value="${v('numero')||(!atual?proximoNumeroOM():'')}" readonly></div>
+ <div><label>Número interno da OM (PCM Pro)</label><input class="form-control" value="${v('numero')||(!atual?proximoNumeroOM():'')}" readonly></div>
+ <div><label>Número externo (TOTVS/outro sistema)</label><input class="form-control" name="numeroExterno" value="${v('numeroExterno')}" maxlength="60" placeholder="Ex.: 123456 — opcional, se a ordem veio de outro sistema"></div>
  <div><label>Data de abertura *</label><input class="form-control" name="dataAbertura" type="date" value="${v('dataAbertura')||dataLocalISO()}" required></div>
  <div><label>Equipamento / TAG *</label><input class="form-control" name="equipamento" value="${v('equipamento')}" required maxlength="120" placeholder="Ex.: Prensa Hidráulica - PR-01"></div>
  <div><label>Setor</label><input class="form-control" name="setor" value="${v('setor')}" maxlength="100"></div>
@@ -2083,6 +2084,11 @@ function salvarOrdemManutencao(event,id){
  if(!Number.isFinite(qtdTecnicos)||qtdTecnicos<1){alert('A quantidade de técnicos deve ser pelo menos 1.');return;}
  if(hhPrevista<0||hhRealizada<0||!Number.isFinite(hhPrevista)||!Number.isFinite(hhRealizada)){alert('As horas não podem ser negativas.');return;}
  const ordemExistente=id?lerOrdens().find(o=>o.id===id):null;
+ dados.numeroExterno=String(dados.numeroExterno||'').trim();
+ if(dados.numeroExterno){
+   const duplicada=lerOrdens().find(o=>o.id!==id&&o.numeroExterno&&normalizarTextoEq(o.numeroExterno)===normalizarTextoEq(dados.numeroExterno));
+   if(duplicada){alert(`Já existe a ordem ${duplicada.numero} com o número externo “${dados.numeroExterno}”. Confira para não duplicar.`);return;}
+ }
  const checklist=coletarChecklistForm();
  dados.descricao=descricaoSemChecklist(dados.descricao);
  const assinaturaConfirmada=dados.assinaturaConfirmada==='on';
@@ -2126,9 +2132,9 @@ function renderizarOrdens(){
  document.getElementById('om-total-concluidas').textContent=lista.filter(o=>['Concluída','Encerrada'].includes(o.status)).length;
  document.getElementById('om-hh-abertas').textContent=fmtHHDecimal(abertas.reduce((s,o)=>s+hhTotalOrdem(o),0));
  const elHH=document.getElementById('om-hh-equipes'); if(elHH)elHH.textContent=quebra(abertas,sub=>fmtHHDecimal(sub.reduce((s,o)=>s+hhTotalOrdem(o),0))+' HH');
- const filtradas=lista.filter(o=>(!status||o.status===status)&&(!tipo||o.tipo===tipo)&&(!equipe||progEquipeOrdem(o)===equipe)&&(!busca||[o.numero,o.equipamento,o.descricao,o.setor,o.responsavel,progEquipeOrdem(o)].some(x=>String(x||'').toLowerCase().includes(busca))));
+ const filtradas=lista.filter(o=>(!status||o.status===status)&&(!tipo||o.tipo===tipo)&&(!equipe||progEquipeOrdem(o)===equipe)&&(!busca||[o.numero,o.numeroExterno,o.equipamento,o.descricao,o.setor,o.responsavel,progEquipeOrdem(o)].some(x=>String(x||'').toLowerCase().includes(busca))));
  const tbody=document.getElementById('om-tabela'); if(!filtradas.length){tbody.innerHTML='<tr><td colspan="8" class="om-empty">Nenhuma ordem encontrada para os filtros selecionados.</td></tr>';return;}
- tbody.innerHTML=filtradas.map(o=>{const eq=progEquipeOrdem(o);const q=qtdTecnicosOrdem(o);return `<tr><td><strong>${escapeHtml(o.numero)}</strong><br><small class="text-muted">${escapeHtml(o.dataAbertura||'')}</small></td><td>${escapeHtml(o.equipamento)}<br><small class="text-muted">${escapeHtml(o.setor||'')}</small></td><td><span class="pl-equipe ${escapeHtml(eq)}">${escapeHtml(eq)}</span>${o.responsavel&&normalizarTextoEq(o.responsavel)!==normalizarTextoEq(eq)?`<br><small class="text-muted">${escapeHtml(o.responsavel)}</small>`:''}</td><td>${escapeHtml(o.tipo)}<br><span class="om-prioridade ${escapeHtml(o.prioridade)}">${escapeHtml(o.prioridade)}</span></td><td>${escapeHtml(o.dataPrevista||'—')}</td><td><span class="om-status" data-status="${escapeHtml(o.status)}">${escapeHtml(o.status)}</span>${(()=>{const ck=checklistProgresso(o);return ck.total?`<br><span class="om-check-progresso-lista" title="Checklist: ${ck.feitas} de ${ck.total} tarefas feitas">☑ ${ck.feitas}/${ck.total}</span><span class="om-check-mini"><span style="width:${ck.pct}%"></span></span>`:'';})()}</td><td><strong>${fmtHHDecimal(hhTotalOrdem(o))} HH</strong><br><small class="text-muted">${fmtHHDecimal(o.hhPrevista)}h x ${q} téc.</small></td><td><button class="om-icon-btn" title="Editar" onclick="novaOrdemManutencao('${o.id}')"><i class="fas fa-edit"></i></button><button class="om-icon-btn" title="Imprimir" onclick="imprimirOrdem('${o.id}')"><i class="fas fa-print"></i></button><button class="om-icon-btn" title="Excluir" onclick="excluirOrdem('${o.id}')"><i class="fas fa-trash"></i></button></td></tr>`;}).join('');
+ tbody.innerHTML=filtradas.map(o=>{const eq=progEquipeOrdem(o);const q=qtdTecnicosOrdem(o);return `<tr><td><strong>${escapeHtml(o.numero)}</strong>${o.numeroExterno?`<br><small class="text-muted">Nº externo: ${escapeHtml(o.numeroExterno)}</small>`:''}<br><small class="text-muted">${escapeHtml(o.dataAbertura||'')}</small></td><td>${escapeHtml(o.equipamento)}<br><small class="text-muted">${escapeHtml(o.setor||'')}</small></td><td><span class="pl-equipe ${escapeHtml(eq)}">${escapeHtml(eq)}</span>${o.responsavel&&normalizarTextoEq(o.responsavel)!==normalizarTextoEq(eq)?`<br><small class="text-muted">${escapeHtml(o.responsavel)}</small>`:''}</td><td>${escapeHtml(o.tipo)}<br><span class="om-prioridade ${escapeHtml(o.prioridade)}">${escapeHtml(o.prioridade)}</span></td><td>${escapeHtml(o.dataPrevista||'—')}</td><td><span class="om-status" data-status="${escapeHtml(o.status)}">${escapeHtml(o.status)}</span>${(()=>{const ck=checklistProgresso(o);return ck.total?`<br><span class="om-check-progresso-lista" title="Checklist: ${ck.feitas} de ${ck.total} tarefas feitas">☑ ${ck.feitas}/${ck.total}</span><span class="om-check-mini"><span style="width:${ck.pct}%"></span></span>`:'';})()}</td><td><strong>${fmtHHDecimal(hhTotalOrdem(o))} HH</strong><br><small class="text-muted">${fmtHHDecimal(o.hhPrevista)}h x ${q} téc.</small></td><td><button class="om-icon-btn" title="Editar" onclick="novaOrdemManutencao('${o.id}')"><i class="fas fa-edit"></i></button><button class="om-icon-btn" title="Imprimir" onclick="imprimirOrdem('${o.id}')"><i class="fas fa-print"></i></button><button class="om-icon-btn" title="Excluir" onclick="excluirOrdem('${o.id}')"><i class="fas fa-trash"></i></button></td></tr>`;}).join('');
 }
 function excluirOrdem(id){if(!confirm('Excluir esta ordem de manutenção?'))return;const nova=lerOrdens().filter(o=>o.id!==id);if(salvarOrdens(nova))renderizarOrdens();}
 function imprimirOrdem(id){
@@ -2137,6 +2143,7 @@ function imprimirOrdem(id){
  const dataHoraBR=(v)=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?String(v):d.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});};
  const val=(v,alt='—')=>escapeHtml(String(v??'').trim()||alt).toUpperCase();
  const numero=val(o.numero),status=val(o.status);
+ const numeroExterno=val(o.numeroExterno,'');
  const tecnico=val(o.tecnicoNome,''),chapa=val(o.tecnicoChapa,'');
  const inicio=dataHoraBR(o.dataHoraInicio),fim=dataHoraBR(o.dataHoraFim);
  const hhPrev=Number(o.hhPrevista||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' H';
@@ -2173,12 +2180,12 @@ function imprimirOrdem(id){
  .footer{display:flex;justify-content:space-between;border-top:1px solid #aeb8c4;margin-top:6px;padding-top:3px;font-size:5.3pt;color:#333}
  </style></head><body><main class="sheet">
  <header class="top"><div class="brand"><div class="mark">PCM</div><div class="brandname">PCM 4.0<small>PLANEJAMENTO E CONTROLE DA MANUTENÇÃO</small></div></div><div class="doc-title"><span>ORDEM DE MANUTENÇÃO</span><strong>${numero}</strong></div></header>
- <div class="meta"><span>DOCUMENTO DE CONTROLE DE SERVIÇO</span><span>EMISSÃO: ${dataBR(o.dataAbertura)} · STATUS: ${status}</span></div>
+ <div class="meta"><span>DOCUMENTO DE CONTROLE DE SERVIÇO</span><span>EMISSÃO: ${dataBR(o.dataAbertura)} · STATUS: ${status}${numeroExterno?` · Nº EXTERNO (TOTVS): ${numeroExterno}`:''}</span></div>
  <section class="section"><h2>01 · IDENTIFICAÇÃO DA ORDEM</h2><div class="grid">
  <div class="field"><span class="label">EQUIPAMENTO / TAG</span><span class="value">${val(o.equipamento)}</span></div><div class="field"><span class="label">SETOR / ÁREA</span><span class="value">${val(o.setor)}</span></div><div class="field"><span class="label">TIPO DE MANUTENÇÃO</span><span class="value">${val(o.tipo)}</span></div>
  <div class="field"><span class="label">DATA DE ABERTURA</span><span class="value">${dataBR(o.dataAbertura)}</span></div><div class="field"><span class="label">DATA PROGRAMADA</span><span class="value">${dataBR(o.dataPrevista)}</span></div><div class="field"><span class="label">PRIORIDADE</span><span class="value">${val(o.prioridade)}</span></div>
  <div class="field"><span class="label">SOLICITANTE</span><span class="value">${val(o.solicitante)}</span></div><div class="field"><span class="label">RESPONSÁVEL / EQUIPE</span><span class="value">${val(o.responsavel,'A DEFINIR')}</span></div><div class="field"><span class="label">EQUIPE</span><span class="value">${val(equipeOM)}</span></div>
- <div class="field"><span class="label">QUANTIDADE DE TÉCNICOS</span><span class="value">${qtdTec}</span></div><div class="field"><span class="label">HH PREVISTA PELO PCM (TEMPO DO SERVIÇO)</span><span class="value">${hhPrev}</span></div><div class="field"><span class="label">HH TOTAL (TEMPO X TÉCNICOS)</span><span class="value">${hhTotal}</span></div>
+ ${numeroExterno?`<div class="field"><span class="label">NÚMERO EXTERNO (TOTVS/OUTRO SISTEMA)</span><span class="value">${numeroExterno}</span></div>`:''}<div class="field"><span class="label">QUANTIDADE DE TÉCNICOS</span><span class="value">${qtdTec}</span></div><div class="field"><span class="label">HH PREVISTA PELO PCM (TEMPO DO SERVIÇO)</span><span class="value">${hhPrev}</span></div><div class="field"><span class="label">HH TOTAL (TEMPO X TÉCNICOS)</span><span class="value">${hhTotal}</span></div>
  </div></section>
  <section class="section"><h2>02 · ESCOPO DO SERVIÇO</h2><div class="textgrid">
  <div class="textblock"><span class="label">DESCRIÇÃO DO SERVIÇO</span><span class="value">${val(descricaoSemChecklist(o.descricao))}</span></div>
@@ -2211,7 +2218,7 @@ function imprimirOrdem(id){
  w.document.open();w.document.write(html);w.document.close();
 }
 
-function exportarOrdensCSV(){const lista=lerOrdens();if(!lista.length){alert('Não existem ordens para exportar.');return;}const cols=['numero','dataAbertura','equipamento','setor','tipo','prioridade','solicitante','responsavel','equipe','status','dataPrevista','hhPrevista','qtdTecnicos','hhTotal','hhRealizada','checklistProgresso','checklist','assinaturaExecutante','descricao','falha','materiais','execucao'];const csv='\uFEFF'+[cols.join(';'),...lista.map(o=>{const ck=checklistProgresso(o);const linha={...o,equipe:progEquipeOrdem(o),qtdTecnicos:qtdTecnicosOrdem(o),hhTotal:hhTotalOrdem(o),checklistProgresso:ck.total?`${ck.feitas} de ${ck.total}`:'',checklist:checklistOrdem(o).map(i=>(i.feito?'☑ ':'☐ ')+i.texto).join(' | ')};return cols.map(k=>'"'+String(linha[k]??'').replace(/"/g,'""')+'"').join(';');})].join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Ordens_Manutencao_PCM.csv';a.click();URL.revokeObjectURL(url);}
+function exportarOrdensCSV(){const lista=lerOrdens();if(!lista.length){alert('Não existem ordens para exportar.');return;}const cols=['numero','numeroExterno','dataAbertura','equipamento','setor','tipo','prioridade','solicitante','responsavel','equipe','status','dataPrevista','hhPrevista','qtdTecnicos','hhTotal','hhRealizada','checklistProgresso','checklist','assinaturaExecutante','descricao','falha','materiais','execucao'];const csv='\uFEFF'+[cols.join(';'),...lista.map(o=>{const ck=checklistProgresso(o);const linha={...o,equipe:progEquipeOrdem(o),qtdTecnicos:qtdTecnicosOrdem(o),hhTotal:hhTotalOrdem(o),checklistProgresso:ck.total?`${ck.feitas} de ${ck.total}`:'',checklist:checklistOrdem(o).map(i=>(i.feito?'☑ ':'☐ ')+i.texto).join(' | ')};return cols.map(k=>'"'+String(linha[k]??'').replace(/"/g,'""')+'"').join(';');})].join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Ordens_Manutencao_PCM.csv';a.click();URL.revokeObjectURL(url);}
 
 
 // ==================== PROGRAMAÇÃO SEMANAL ====================
@@ -2327,7 +2334,7 @@ function progCardOrdem(o,naFaixa){
   const hojeISO=dataLocalISO();
   const vencida=dp&&dp<hojeISO;
   return `<article class="pg-ordem ${escapeHtml(o._equipe)}">
-    <div class="pg-ordem-topo"><strong>${escapeHtml(o.numero||'OM')}</strong><span class="pg-tipo">${escapeHtml(o.tipo||'')}</span></div>
+    <div class="pg-ordem-topo"><strong>${escapeHtml(o.numero||'OM')}${o.numeroExterno?` <small>· Nº externo ${escapeHtml(o.numeroExterno)}</small>`:''}</strong><span class="pg-tipo">${escapeHtml(o.tipo||'')}</span></div>
     <div class="pg-ordem-eq">${escapeHtml(o.equipamento||'—')}</div>
     <div class="pg-ordem-desc">${escapeHtml(String(o.descricao||'').split('\n')[0])}</div>
     <div class="pg-ordem-meta"><span>${escapeHtml(o._equipe)}</span><span>HH total ${escapeHtml(progFmtHH(hhTotalOrdem(o)))} (${escapeHtml(progFmtHH(o.hhPrevista))} x ${qtdTecnicosOrdem(o)} téc.)</span><span>${escapeHtml(o.prioridade||'')}</span>${dp?`<span class="${vencida?'pg-vencida-txt':''}">${vencida?'Vencida ':''}${escapeHtml(dataBRPlano(dp))}</span>`:'<span class="pg-vencida-txt">Sem data prevista</span>'}</div>
@@ -3071,6 +3078,10 @@ const IMP_ABAS = {
     ['EXEMPLO-PREV-002','EXEMPLO-COMP-01','Elétrica','Inspeção elétrica do compressor',90,1.5,'15/11/2026','Medir corrente\nReapertar conexões','']
   ]},
   ordens: { rotulo: 'Ordens', colunas: [
+    // Número externo (TOTVS/outro sistema) é opcional: quem não tem sistema
+    // deixa vazio e a ordem vive só pelo número interno OM-AAAA-NNNN, que o
+    // app sempre gera. Cabeçalhos antigos (numero/om/ordem) também caem aqui.
+    ['numeroExterno','Número da ordem (externo/TOTVS)',['numero da ordem externo totvs','numero da ordem externo','numero externo totvs','numero externo','numero da ordem totvs','numero totvs','ordem totvs','numero da ordem','numeroexterno','numero','om','ordem']],
     ['dataAbertura','Data de abertura',['data de abertura','abertura']],
     ['equipamento','Equipamento / TAG *',['equipamento tag','equipamento','tag']],
     ['setor','Setor',['setor area','setor','area']],
@@ -3085,8 +3096,9 @@ const IMP_ABAS = {
     ['descricao','Descrição do serviço *',['descricao do servico','descricao','servico']],
     ['falha','Falha/Necessidade',['falha necessidade','falha']],
     ['materiais','Materiais/Recursos',['materiais recursos','materiais necessarios','materiais']],
-    // Colunas extras opcionais (não vão no modelo; aceitas se ele adicionar):
-    ['numero','Número da OM',['numero da om','numero','om','ordem']],
+    // Colunas extras opcionais (não vão no modelo; a de número interno vai na
+    // planilha exportada, para a reimportação atualizar sem duplicar):
+    ['numeroInterno','Número interno (PCM Pro)',['numero interno pcm pro','numero interno','numerointerno','numero da om','om interna']],
     ['checklist','Checklist',['checklist separar por','checklist','tarefas']],
     ['hhRealizada','HH realizada',['hh realizada']],
     ['tecnicoNome','Nome do técnico',['nome do tecnico','tecnico']],
@@ -3094,8 +3106,8 @@ const IMP_ABAS = {
     ['dataHoraInicio','Início (data e hora)',['inicio data e hora','inicio']],
     ['dataHoraFim','Término (data e hora)',['termino data e hora','termino','fim']],
     ['execucao','Serviço executado',['servico executado','execucao']]
-  ], colunasModelo: 14, exemplos: [
-    ['18/12/2026','EXEMPLO-PR-01 - Prensa Hidráulica','Utilidades','Corretiva','Alta','','Mecânica','Aberta','19/12/2026',2.5,2,'Trocar rolamento','Ruído anormal','EXEMPLO-ROL-001;1']
+  ], colunasModelo: 15, exemplos: [
+    ['','18/12/2026','EXEMPLO-PR-01 - Prensa Hidráulica','Utilidades','Corretiva','Alta','','Mecânica','Aberta','19/12/2026',2.5,2,'Trocar rolamento','Ruído anormal','EXEMPLO-ROL-001;1']
   ]}
 };
 let impPreviaAtual = null;
@@ -3161,9 +3173,16 @@ function impMapearCabecalho(aba,cabecalho){
   cabecalho.forEach((celula,idx)=>{
     const n=impNorm(celula);
     if(!n) return;
+    // O alias mais longo vence: "numero" não rouba a coluna
+    // "Número interno (PCM Pro)" nem a "Número da ordem (externo/TOTVS)".
+    let melhor=null;
     IMP_ABAS[aba].colunas.forEach(([campo,,aliases])=>{
-      if(mapa[campo]===undefined&&aliases.some(a=>n===a||n.startsWith(a+' '))) mapa[campo]=idx;
+      if(mapa[campo]!==undefined) return;
+      aliases.forEach(a=>{
+        if((n===a||n.startsWith(a+' '))&&(!melhor||a.length>melhor.tamanho)) melhor={campo,tamanho:a.length};
+      });
     });
+    if(melhor) mapa[melhor.campo]=idx;
   });
   return mapa;
 }
@@ -3262,8 +3281,11 @@ function impValidarSobressalentes(regs){
   return {validos,erros,exemplos};
 }
 function impValidarOrdens(regs){
-  const existentes=new Map(lerOrdens().map(o=>[normalizarTextoEq(o.numero),o]));
-  const vistos=new Set(); const validos=[]; const erros=[]; let exemplos=0;
+  const ordensAtuais=lerOrdens();
+  const existentesInterno=new Map(ordensAtuais.map(o=>[normalizarTextoEq(o.numero),o]));
+  const existentesExterno=new Map(ordensAtuais.filter(o=>impTexto(o.numeroExterno)).map(o=>[normalizarTextoEq(o.numeroExterno),o]));
+  const vistosExterno=new Set(), vistosInterno=new Set();
+  const validos=[]; const erros=[]; let exemplos=0;
   const tipos=['Corretiva','Preventiva','Preditiva','Inspeção','Melhoria','Lubrificação'];
   const prioridades=['Baixa','Média','Alta','Crítica'];
   const statusLista=['Aberta','Planejada','Programada','Em execução','Concluída','Encerrada','Cancelada'];
@@ -3272,12 +3294,30 @@ function impValidarOrdens(regs){
     if(impEhExemplo(r._valores)){exemplos++;return;}
     const equipamento=impTexto(r.equipamento), descricao=impTexto(r.descricao);
     if(!equipamento||!descricao){erros.push(`Linha ${r._linha}: equipamento e descrição do serviço são obrigatórios.`);return;}
-    const numero=impTexto(r.numero);
-    if(numero){
-      const chave=normalizarTextoEq(numero);
-      if(vistos.has(chave)){erros.push(`Linha ${r._linha}: número de OM “${numero}” repetido no arquivo.`);return;}
-      vistos.add(chave);
+    let numeroExterno=impTexto(r.numeroExterno);
+    let numeroInterno=impTexto(r.numeroInterno);
+    // Planilha antiga/exportada com "Número da OM" trazendo número do TOTVS
+    // (fora do padrão OM-AAAA-NNNN): esse número é externo, não interno.
+    if(numeroInterno&&!/^OM-\d{4}-\d+$/i.test(numeroInterno)){
+      if(!numeroExterno) numeroExterno=numeroInterno;
+      numeroInterno='';
     }
+    if(numeroExterno){
+      const chave=normalizarTextoEq(numeroExterno);
+      if(vistosExterno.has(chave)){erros.push(`Linha ${r._linha}: número externo “${numeroExterno}” repetido no arquivo.`);return;}
+      vistosExterno.add(chave);
+    }
+    if(numeroInterno){
+      const chave=normalizarTextoEq(numeroInterno);
+      if(vistosInterno.has(chave)){erros.push(`Linha ${r._linha}: número interno “${numeroInterno}” repetido no arquivo.`);return;}
+      vistosInterno.add(chave);
+    }
+    const porInterno=numeroInterno?existentesInterno.get(normalizarTextoEq(numeroInterno)):null;
+    const porExterno=numeroExterno?existentesExterno.get(normalizarTextoEq(numeroExterno)):null;
+    if(porInterno&&porExterno&&porInterno.id!==porExterno.id){
+      erros.push(`Linha ${r._linha}: número interno “${numeroInterno}” e número externo “${numeroExterno}” são de ordens diferentes no app.`);return;
+    }
+    const existente=porInterno||porExterno||null;
     const tipo=impTexto(r.tipo)?achaLista(tipos,r.tipo):'Corretiva';
     if(!tipo){erros.push(`Linha ${r._linha}: tipo inválido (“${impTexto(r.tipo)}”) — use ${tipos.join(', ')}.`);return;}
     const prioridade=impTexto(r.prioridade)?(impNorm(r.prioridade)==='urgente'?'Crítica':achaLista(prioridades,r.prioridade)):'Média';
@@ -3299,8 +3339,8 @@ function impValidarOrdens(regs){
       qtdTec=impNumero(r.qtdTecnicos);
       if(qtdTec===null||!Number.isInteger(qtdTec)||qtdTec<1){erros.push(`Linha ${r._linha}: quantidade de técnicos inválida (“${impTexto(r.qtdTecnicos)}”).`);return;}
     }
-    validos.push({existente:numero?(existentes.get(normalizarTextoEq(numero))||null):null,dados:{
-      numero,dataAbertura:abertura.iso,equipamento,setor:impTexto(r.setor),tipo,prioridade,
+    validos.push({existente,dados:{
+      numeroExterno,numeroInterno,dataAbertura:abertura.iso,equipamento,setor:impTexto(r.setor),tipo,prioridade,
       solicitante:impTexto(r.solicitante),responsavel:impTexto(r.responsavel),status,
       dataPrevista:prevista.iso,hhPrevista:hhP,qtdTecnicos:qtdTec,hhRealizada:hhR,descricao,
       checklistTexto:impTexto(r.checklist),falha:impTexto(r.falha),materiais:impTexto(r.materiais),
@@ -3396,7 +3436,7 @@ function impAplicarPrevia(previa){
       return numero;
     };
     previa.abas.ordens.validos.forEach(({dados,existente})=>{
-      const {checklistTexto,...resto}=dados;
+      const {checklistTexto,numeroInterno,...resto}=dados;
       const checklist=checklistTexto?checklistTexto.split(/[|\r\n]+/).map(s=>s.trim()).filter(Boolean).map(t=>novoItemChecklist(t)):null;
       const i=existente?lista.findIndex(o=>o.id===existente.id):-1;
       if(i>=0){
@@ -3409,9 +3449,13 @@ function impAplicarPrevia(previa){
         }
         lista[i]={...mesclada,atualizadaEm:agora};atualizados++;
       }else{
-        const numero=resto.numero||gerarNumero();
+        // Interno é sempre OM-AAAA-NNNN gerado pelo app; só preserva o da
+        // planilha exportada (mesmo padrão, ainda livre) ao implantar em
+        // outro aparelho/empresa. Número do TOTVS nunca vira interno.
+        const numero=(numeroInterno&&/^OM-\d{4}-\d+$/i.test(numeroInterno)&&!numerosUsados.has(normalizarTextoEq(numeroInterno)))
+          ?numeroInterno.toUpperCase():gerarNumero();
         numerosUsados.add(normalizarTextoEq(numero));
-        lista.unshift({id:idNovo('om'),numero,dataAbertura:dataLocalISO(),setor:'',solicitante:'',responsavel:'',
+        lista.unshift({id:idNovo('om'),numero,numeroExterno:'',dataAbertura:dataLocalISO(),setor:'',solicitante:'',responsavel:'',
           dataPrevista:'',hhPrevista:0,qtdTecnicos:1,hhRealizada:0,falha:'',materiais:'',observacaoAtividade:'',
           tecnicoNome:'',tecnicoChapa:'',dataHoraInicio:'',dataHoraFim:'',execucao:'',
           assinaturaExecutante:'',assinaturaConfirmada:false,assinaturaConfirmadaEm:'',
@@ -3438,7 +3482,7 @@ function impModeloAbas(){
     ['Equipamentos: só a TAG é obrigatória. Criticidade: Alta, Média ou Baixa.'],
     ['Planos: código + equipamento + FT (dias) são a chave. Quem manda na periodicidade é o FT. Tarefas/checklist: uma tarefa por linha dentro da célula (Alt+Enter). Peças necessárias: uma por linha no formato CODIGO;QUANTIDADE.'],
     ['Sobressalentes: código e descrição obrigatórios. Equipamentos ligados: TAGs separadas por vírgula.'],
-    ['Ordens: aba opcional, pensada para ordens abertas/planejadas na implantação. O número OM é gerado pelo app. HH prevista em horas decimais (2,5 = 2h30).'],
+    ['Ordens: aba opcional, pensada para ordens abertas/planejadas na implantação. Número da ordem (externo/TOTVS): preencha só se a ordem já tem número em outro sistema (ex.: TOTVS); o app guarda esse número e, ao importar de novo a mesma planilha, atualiza a ordem em vez de duplicar. Sem sistema nenhum, deixe vazio: o número interno OM-ano-0001 é sempre gerado pelo app. HH prevista em horas decimais (2,5 = 2h30).'],
     ['Datas no formato dd/mm/aaaa. Não mude o nome das abas nem das colunas. Guarde esta planilha preenchida: ela serve para implantar em outro cliente.']
   ];
   const abas=[{nome:'Instruções',linhas:instrucoes}];
@@ -3487,8 +3531,8 @@ function impExportarAbas(){
     ['Esta planilha saiu do app com os cadastros de agora, no mesmo formato do modelo de importação.'],
     ['Ciclo de revisão: 1) revise no Excel o que precisar; 2) salve; 3) volte em Configurações e Importação e clique em Subir planilha preenchida; 4) confira a prévia (só atualizações, se nada novo foi criado) e confirme.'],
     ['Atenção: esta planilha NÃO se atualiza sozinha. Se você alterar algo no app depois de exportar, exporte de novo antes de revisar, para não subir uma versão velha por cima.'],
-    ['Importar nunca apaga: equipamento atualiza pela TAG, plano por código + equipamento, peça pelo código e ordem pelo número da OM. Célula vazia não apaga o cadastro. Linha apagada da planilha NÃO exclui o cadastro no app.'],
-    ['A aba Ordens traz só as ordens abertas/planejadas (concluídas, encerradas e canceladas ficam fora), com o número da OM para a reimportação atualizar sem duplicar.'],
+    ['Importar nunca apaga: equipamento atualiza pela TAG, plano por código + equipamento, peça pelo código e ordem pelo número externo (TOTVS) ou pelo número interno (PCM Pro). Célula vazia não apaga o cadastro. Linha apagada da planilha NÃO exclui o cadastro no app.'],
+    ['A aba Ordens traz só as ordens abertas/planejadas (concluídas, encerradas e canceladas ficam fora), com o número externo (TOTVS, quando houver) e o número interno (PCM Pro) para a reimportação atualizar sem duplicar. Não apague essas duas colunas.'],
     ['O backup completo (JSON) continua sendo a cópia de segurança de tudo, incluindo histórico e movimentações. Esta planilha é para revisar cadastro, não substitui o backup.'],
     ['Datas em dd/mm/aaaa. Tarefas/checklist: uma por linha dentro da célula (Alt+Enter). Peças necessárias: uma por linha no formato CODIGO;QUANTIDADE. Não mude o nome das abas nem das colunas.']
   ];
@@ -3498,7 +3542,7 @@ function impExportarAbas(){
   const planos=lerPlanos().map(p=>[p.codigo||'',p.equipamento||'',p.equipe||'',p.descricao||'',impNumExport(p.ft),impNumExport(p.hhPrevista),impDataBR(p.ultimaData),String(p.tarefas||''),String(p.pecasNecessarias||'')]);
   const fechadas=['Concluída','Encerrada','Cancelada'];
   const ordens=lerOrdens().filter(o=>!fechadas.includes(o.status)).map(o=>[
-    impDataBR(o.dataAbertura),o.equipamento||'',o.setor||'',o.tipo||'',o.prioridade||'',o.solicitante||'',
+    o.numeroExterno||'',impDataBR(o.dataAbertura),o.equipamento||'',o.setor||'',o.tipo||'',o.prioridade||'',o.solicitante||'',
     o.responsavel||progEquipeOrdem(o),o.status||'',impDataBR(o.dataPrevista),impNumExport(o.hhPrevista),
     qtdTecnicosOrdem(o),o.descricao||'',o.falha||'',o.materiais||'',o.numero||'',
     checklistOrdem(o).map(i=>i.texto).join('\n'),impNumExport(o.hhRealizada),o.tecnicoNome||'',o.tecnicoChapa||'',
