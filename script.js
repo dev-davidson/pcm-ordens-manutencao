@@ -898,7 +898,7 @@ const entradas = [
   ['Total de OS',getValue('total_os_backlog'),'OS']
 ];
 
-const azul = [37,99,235], escuro=[31,41,55], cinza=[100,116,139];
+const azul = [30,64,175], escuro=[31,41,55], cinza=[100,116,139];
 const margem=16, largura=178;
 doc.setFillColor(...escuro); doc.rect(0,0,210,38,'F');
 doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(18);
@@ -2920,7 +2920,7 @@ function baixarPdfMapa52(equipe){
   if(!window.jspdf?.jsPDF){alert('Biblioteca de PDF ainda carregando. Tente de novo em instantes.');return;}
   const {jsPDF}=window.jspdf;
   const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a3'});
-  const W=420,H=297,cor=equipe==='Elétrica'?[249,115,22]:[37,99,235];
+  const W=420,H=297,cor=equipe==='Elétrica'?[249,115,22]:[30,64,175];
   const corNome=equipe==='Elétrica'?'laranja':'azul';
   const porPagina=24;
   for(let pagina=0;pagina*porPagina<linhas.length;pagina++){
