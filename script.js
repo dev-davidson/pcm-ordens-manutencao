@@ -3707,7 +3707,7 @@ function chaveAnalises(){ return `pcm_analises_${usuarioAtual}`; }
 function lerAnalises(){ return lerListaLocalStorage(chaveAnalises()); }
 function salvarAnalises(lista){ const ok=salvarLocalStorage(chaveAnalises(),lista); if(ok)marcarDadosAlterados('analises'); return ok; }
 function anDadosVazios(tipo){
-  if(tipo==='5porques')return{descricao:'',fato:'',porques:['','','','',''],causaRaiz:'',componente:'',causa:'',corretivas:[''],preventivas:[{acao:'',responsavel:'',prazo:''}]};
+  if(tipo==='5porques')return{descricao:'',fato:'',porques:['','','','',''],causaRaiz:'',componente:'',causa:'',corretivas:[{acao:'',responsavel:'',data:''}],preventivas:[{acao:'',responsavel:'',prazo:''}]};
   if(tipo==='ishikawa')return{problema:'',maquina:[''],metodo:[''],material:[''],maoObra:[''],meioAmbiente:[''],medicao:[''],conclusao:''};
   if(tipo==='5w2h')return{acoes:[{oque:'',porque:'',onde:'',quando:'',quem:'',como:'',quanto:''}]};
   return{problema:'',planejar:'',executar:'',verificar:'',agir:'',resultado:''};
@@ -3760,6 +3760,16 @@ function anLinhaPreventiva(p){
   return `<div class="an-lista-item an-prev-item"><input class="form-control an-prev-acao" value="${escapeHtml(p.acao||'')}" maxlength="500" placeholder="O que será feito para não acontecer de novo"><input class="form-control an-prev-resp" value="${escapeHtml(p.responsavel||'')}" maxlength="100" placeholder="Responsável" style="max-width:200px"><input type="date" class="form-control an-prev-prazo" value="${escapeHtml(p.prazo||'')}"><button type="button" class="om-icon-btn" title="Remover" onclick="this.closest('.an-lista-item').remove()"><i class="fas fa-trash"></i></button></div>`;
 }
 function anAdicionarPreventiva(){ const a=document.getElementById('an-preventivas'); if(a){a.insertAdjacentHTML('beforeend',anLinhaPreventiva());a.lastElementChild.querySelector('input')?.focus();} }
+function anNormalizarCorretiva(c){
+  // Corretiva antiga era texto puro; nova tem ação, responsável e data.
+  if(typeof c==='string')return{acao:c,responsavel:'',data:''};
+  return{acao:String(c?.acao||''),responsavel:String(c?.responsavel||''),data:String(c?.data||c?.prazo||'')};
+}
+function anLinhaCorretiva(c){
+  c=anNormalizarCorretiva(c);
+  return `<div class="an-lista-item an-corr-item"><input class="form-control an-corr-acao" value="${escapeHtml(c.acao)}" maxlength="500" placeholder="O que foi feito para colocar para rodar"><input class="form-control an-corr-resp" value="${escapeHtml(c.responsavel)}" maxlength="100" placeholder="Responsável" style="max-width:200px"><input type="date" class="form-control an-corr-data" value="${escapeHtml(c.data)}"><button type="button" class="om-icon-btn" title="Remover" onclick="this.closest('.an-lista-item').remove()"><i class="fas fa-trash"></i></button></div>`;
+}
+function anAdicionarCorretiva(){ const a=document.getElementById('an-corretivas'); if(a){a.insertAdjacentHTML('beforeend',anLinhaCorretiva());a.lastElementChild.querySelector('input')?.focus();} }
 function anLinha5W2H(a){
   a=a||{};
   const campo=(nome,rotulo,tipo)=>`<div><label>${rotulo}</label><input class="form-control an-5w-${nome}" type="${tipo||'text'}" value="${escapeHtml(a[nome]||'')}" maxlength="500"></div>`;
@@ -3789,8 +3799,8 @@ function anSecaoTipo(tipo,d){
       <div class="om-span-2"><label>Causa raiz (normalmente o último porquê)</label><input class="form-control" id="an-causa-raiz" value="${escapeHtml(d.causaRaiz||'')}" maxlength="500" placeholder="Preenche sozinho com o último porquê; ajuste se precisar"></div>
     </div>
     <label style="margin-top:8px">Corretivas — o que foi feito para colocar para rodar (pode ser mais de uma)</label>
-    <div id="an-corretivas">${(d.corretivas?.length?d.corretivas:['']).map(c=>anLinhaTexto(c,'an-corretiva','Ex.: Trocado o rolamento e alinhado o conjunto')).join('')}</div>
-    <button type="button" class="btn btn-outline-light btn-sm" onclick="anAdicionarLinha('an-corretivas','an-corretiva','Outra corretiva')"><i class="fas fa-plus"></i> Adicionar corretiva</button>
+    <div id="an-corretivas">${(d.corretivas?.length?d.corretivas:[{}]).map(c=>anLinhaCorretiva(c)).join('')}</div>
+    <button type="button" class="btn btn-outline-light btn-sm" onclick="anAdicionarCorretiva()"><i class="fas fa-plus"></i> Adicionar corretiva</button>
     <label style="margin-top:14px">Preventivas — o que será feito para não acontecer de novo (pode ser mais de uma)</label>
     <div id="an-preventivas">${(d.preventivas?.length?d.preventivas:[{}]).map(p=>anLinhaPreventiva(p)).join('')}</div>
     <button type="button" class="btn btn-outline-light btn-sm" onclick="anAdicionarPreventiva()"><i class="fas fa-plus"></i> Adicionar preventiva</button>
@@ -3861,7 +3871,7 @@ function anColetarDados(tipo){
   if(tipo==='5porques')return{descricao:val('an-descricao'),fato:val('an-fato'),
     porques:[...document.querySelectorAll('.an-porque')].map(i=>i.value.trim()),
     causaRaiz:val('an-causa-raiz'),componente:val('an-componente'),causa:val('an-causa'),
-    corretivas:textos('an-corretiva'),
+    corretivas:[...document.querySelectorAll('.an-corr-item')].map(r=>({acao:r.querySelector('.an-corr-acao').value.trim(),responsavel:r.querySelector('.an-corr-resp').value.trim(),data:r.querySelector('.an-corr-data').value})).filter(c=>c.acao),
     preventivas:[...document.querySelectorAll('.an-prev-item')].map(r=>({acao:r.querySelector('.an-prev-acao').value.trim(),responsavel:r.querySelector('.an-prev-resp').value.trim(),prazo:r.querySelector('.an-prev-prazo').value})).filter(p=>p.acao)};
   if(tipo==='ishikawa'){const d={problema:val('an-problema'),conclusao:val('an-conclusao')};AN_6M.forEach(([c])=>d[c]=textos('an-6m-'+c));return d;}
   if(tipo==='5w2h')return{acoes:[...document.querySelectorAll('.an-5w-item')].map(r=>({oque:r.querySelector('.an-5w-oque').value.trim(),porque:r.querySelector('.an-5w-porque').value.trim(),onde:r.querySelector('.an-5w-onde').value.trim(),quando:r.querySelector('.an-5w-quando').value,quem:r.querySelector('.an-5w-quem').value.trim(),como:r.querySelector('.an-5w-como').value.trim(),quanto:r.querySelector('.an-5w-quanto').value.trim()})).filter(a=>a.oque)};
@@ -3903,7 +3913,7 @@ function anWordCorpo(a){
     <p><b>Componente que falhou:</b> ${escapeHtml(d.componente||'—')} &nbsp; <b>Causa:</b> ${escapeHtml(d.causa||'—')}</p>
     <h2>5 Porquês</h2>${anWordTabela(['Pergunta','Resposta'],porques)}
     <h2>Causa raiz</h2><p><b>${escapeHtml(d.causaRaiz||'—')}</b></p>
-    <h2>Corretivas — o que foi feito para colocar para rodar</h2>${anWordTabela(['#','Corretiva'],(d.corretivas||[]).map((c,i)=>[i+1,c]))}
+    <h2>Corretivas — o que foi feito para colocar para rodar</h2>${anWordTabela(['#','Corretiva','Responsável','Data'],(d.corretivas||[]).map((c,i)=>{const n=anNormalizarCorretiva(c);return[i+1,n.acao,n.responsavel||'—',anDataBR(n.data)];}))}
     <h2>Preventivas — o que será feito para não acontecer de novo</h2>${anWordTabela(['#','Preventiva','Responsável','Prazo'],(d.preventivas||[]).map((p,i)=>[i+1,p.acao,p.responsavel||'—',anDataBR(p.prazo)]))}`;
   }
   if(a.tipo==='ishikawa'){
@@ -3923,11 +3933,9 @@ function anWordHTML(a){
   return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${escapeHtml(a.titulo||'Análise PCM')}</title>
   <style>body{font-family:Calibri,Arial,sans-serif;color:#111827;font-size:12pt}h1{color:#1e3a8a;font-size:20pt;margin-bottom:2px}h2{color:#1e3a8a;font-size:14pt;margin:18px 0 6px}.sub{color:#475569;margin-top:0}.rodape{color:#64748b;font-size:10pt;margin-top:24px}</style></head><body>
   <h1>${escapeHtml(AN_TIPOS[a.tipo]||'Análise PCM')} — ${escapeHtml(a.titulo||'')}</h1>
-  <p class="sub">Análise PCM · PCM Pro · documento para revisão do gestor</p>
   ${anWordTabela(['Campo','Informação'],[['Equipamento / TAG',a.equipamento||'—'],['Ordem ligada',ordem],['Data',anDataBR(a.data)],['Responsável pela análise',a.responsavel||'—'],['Status',a.status||'Aberta']])}
   ${anWordCorpo(a)}
   ${a.observacoes?`<h2>Observações</h2><p>${escapeHtml(a.observacoes).replace(/\n/g,'<br>')}</p>`:''}
-  <p class="rodape">Gerado pelo PCM Pro em ${new Date().toLocaleString('pt-BR')}. Documento editável para revisão.</p>
   </body></html>`;
 }
 function baixarAnaliseWord(id){

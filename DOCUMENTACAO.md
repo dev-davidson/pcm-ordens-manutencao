@@ -217,7 +217,7 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 
 1. Clique em Novo 5 Porquês, Nova Espinha de Peixe, Novo 5W2H ou Novo PDCA.
 2. Preencha título, equipamento/TAG, ordem ligada (escolha uma ordem existente, com número interno e externo TOTVS, ou digite o número), data, responsável e status (Aberta, Em revisão ou Concluída).
-3. 5 Porquês, na dinâmica combinada: Descrição detalhada da ocorrência, Fato, Porquê 1 a 5 em cadeia, Causa raiz (o app sugere o último porquê preenchido, editável), componente que falhou, causa da lista fechada, Corretivas várias (o que foi feito para colocar para rodar) e Preventivas várias (o que será feito para não acontecer de novo, com responsável e prazo).
+3. 5 Porquês, na dinâmica combinada: Descrição detalhada da ocorrência, Fato, Porquê 1 a 5 em cadeia, Causa raiz (o app sugere o último porquê preenchido, editável), componente que falhou, causa da lista fechada, Corretivas várias (o que foi feito para colocar para rodar, cada uma com responsável e data) e Preventivas várias (o que será feito para não acontecer de novo, com responsável e prazo).
 4. Espinha de Peixe: problema na cabeça e causas nos 6M — Máquina, Método, Material, Mão de obra, Meio ambiente e Medição — com desenho da espinha na tela.
 5. 5W2H: uma ou várias ações com o quê, por quê, onde, quando, quem, como e quanto custa. PDCA: planejar, executar, verificar e agir, com problema/objetivo e resultado.
 6. Salve e clique no ícone do Word na lista para baixar a análise editável (.doc). Baixar todas (Word) gera um arquivo por análise, um após o outro.
