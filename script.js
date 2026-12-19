@@ -310,6 +310,7 @@ if (pageId === 'equipamentos') renderizarEquipamentos();
 if (pageId === 'planos') renderizarPlanos();
 if (pageId === 'programacao') renderizarProgramacao();
 if (pageId === 'sobressalentes') renderizarSobressalentes();
+if (pageId === 'analises') renderizarAnalises();
 }
 
 function formatarHorasMinutos(minutos) {
@@ -2581,7 +2582,7 @@ function marcarDadosAlterados(origem, silencioso){
 function detectarDadosNovos(m){
   const limite=m.ultimoBackup?new Date(m.ultimoBackup).getTime():0;
   let maisNovo=0;
-  [...lerEquipamentos(),...lerPlanos(),...lerOrdens(),...lerSobressalentes(),...lerMovEstoque(),lerProgramacaoConfig()].forEach(x=>{
+  [...lerEquipamentos(),...lerPlanos(),...lerOrdens(),...lerSobressalentes(),...lerMovEstoque(),...(typeof lerAnalises==='function'?lerAnalises():[]),lerProgramacaoConfig()].forEach(x=>{
     [x&&x.atualizadaEm,x&&x.criadaEm].forEach(v=>{
       const t=v?new Date(v).getTime():0;
       if(Number.isFinite(t)&&t>maisNovo)maisNovo=t;
@@ -2604,13 +2605,14 @@ function fazerBackupCompleto(){
     programacao:lerProgramacaoConfig(),
     anotacoes:lerListaLocalStorage(`pcm_anotacoes_${usuarioAtual}`),
     historico:lerListaLocalStorage(`historicoMetricas_${usuarioAtual}`),
+    analises:lerAnalises(),
     mapa52:(()=>{try{return JSON.parse(localStorage.getItem('pcmProMapa52')||'null');}catch(e){return null;}})()};
   const blob=new Blob([JSON.stringify(dados,null,2)],{type:'application/json;charset=utf-8;'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');
   a.href=url;a.download=`backup-pcm-${dataLocalISO()}.json`;a.click();URL.revokeObjectURL(url);
   const m=lerBackupMeta();m.ultimoBackup=new Date().toISOString();delete m.adiarAte;delete m.dadosAlteradosEm;delete m.dadosAlteradosOrigem;salvarBackupMeta(m);
   atualizarBackupUI();
-  alert(`Backup gerado com ${dados.equipamentos.length} equipamentos, ${dados.planos.length} planos, ${dados.ordens.length} ordens, ${dados.sobressalentes.length} sobressalentes, a HH disponível da programação semanal, ${dados.anotacoes.length} anotações, ${dados.historico.length} registros de histórico${dados.mapa52?' e as colunas do Mapa 52 Semanas':''}.`);
+  alert(`Backup gerado com ${dados.equipamentos.length} equipamentos, ${dados.planos.length} planos, ${dados.ordens.length} ordens, ${dados.sobressalentes.length} sobressalentes, a HH disponível da programação semanal, ${dados.anotacoes.length} anotações, ${dados.historico.length} registros de histórico, ${dados.analises.length} análises PCM${dados.mapa52?' e as colunas do Mapa 52 Semanas':''}.`);
 }
 function restaurarBackupCompleto(event){
   const file=event.target.files&&event.target.files[0];event.target.value='';
@@ -2666,6 +2668,8 @@ function restaurarBackupCompleto(event){
       const idsSb=new Set(sob.map(p=>p.id));
       sobBackup.forEach(p=>{ if(p&&p.codigo&&!idsSb.has(p.id)&&!codigosSb.has(normalizarTextoEq(p.codigo))){ sob.push(p); codigosSb.add(normalizarTextoEq(p.codigo)); idsSb.add(p.id); } });
     }
+    const analisesBackup=Array.isArray(dados.analises)?dados.analises:[];
+    const analises=modo==='substituir'?analisesBackup:mesclar(lerAnalises(),analisesBackup);
     const movBackup=Array.isArray(dados.movimentacoesEstoque)?dados.movimentacoesEstoque:[];
     const movs=modo==='substituir'?movBackup:mesclar(lerMovEstoque(),movBackup);
     backupSujoSuprimido=true;
@@ -2674,6 +2678,7 @@ function restaurarBackupCompleto(event){
     salvarEquipamentos(equip);
     salvarPlanos(planos);
     salvarOrdens(ordens);
+    salvarAnalises(analises);
     backupSujoSuprimido=false;
     salvarLocalStorage(`pcm_anotacoes_${usuarioAtual}`,anot);
     salvarLocalStorage(`historicoMetricas_${usuarioAtual}`,hist);
@@ -2689,8 +2694,9 @@ function restaurarBackupCompleto(event){
     if(typeof renderizarProgramacao==='function')renderizarProgramacao();
     if(typeof renderizarSobressalentes==='function')renderizarSobressalentes();
     if(typeof carregarAnotacoes==='function')carregarAnotacoes();
+    if(typeof renderizarAnalises==='function')renderizarAnalises();
     if(typeof atualizarDashboard==='function')atualizarDashboard();
-    alert(`Backup restaurado (${modo}): agora são ${equip.length} equipamentos, ${planos.length} planos, ${ordens.length} ordens, ${sob.length} sobressalentes, ${anot.length} anotações e ${hist.length} registros${dados.mapa52?', com as colunas do Mapa 52 Semanas':''}.`);
+    alert(`Backup restaurado (${modo}): agora são ${equip.length} equipamentos, ${planos.length} planos, ${ordens.length} ordens, ${sob.length} sobressalentes, ${anot.length} anotações, ${hist.length} registros e ${analises.length} análises PCM${dados.mapa52?', com as colunas do Mapa 52 Semanas':''}.`);
   };
   reader.readAsText(file);
 }
@@ -3689,4 +3695,252 @@ function impConfirmarImportacao(){
   ['renderizarEquipamentos','renderizarPlanos','renderizarOrdens','renderizarProgramacao','renderizarSobressalentes']
     .forEach(f=>{ if(typeof window[f]==='function') window[f](); });
   atualizarBackupUI();
+}
+
+// ==================== ANÁLISES PCM ====================
+// Tratativas do PCM: 5 Porquês, Espinha de Peixe (Ishikawa 6M), 5W2H e
+// PDCA. Cada análise baixa em Word editável (.doc) para o gestor revisar.
+const AN_TIPOS={'5porques':'5 Porquês','ishikawa':'Espinha de Peixe','5w2h':'5W2H','pdca':'PDCA'};
+const AN_CAUSAS=['Desgaste natural','Falta de lubrificação','Falta de preventiva','Operação incorreta','Qualidade do material','Instalação/montagem','Elétrica','Contaminação','Outro'];
+const AN_6M=[['maquina','Máquina'],['metodo','Método'],['material','Material'],['maoObra','Mão de obra'],['meioAmbiente','Meio ambiente'],['medicao','Medição']];
+function chaveAnalises(){ return `pcm_analises_${usuarioAtual}`; }
+function lerAnalises(){ return lerListaLocalStorage(chaveAnalises()); }
+function salvarAnalises(lista){ const ok=salvarLocalStorage(chaveAnalises(),lista); if(ok)marcarDadosAlterados('analises'); return ok; }
+function anDadosVazios(tipo){
+  if(tipo==='5porques')return{descricao:'',fato:'',porques:['','','','',''],causaRaiz:'',componente:'',causa:'',corretivas:[''],preventivas:[{acao:'',responsavel:'',prazo:''}]};
+  if(tipo==='ishikawa')return{problema:'',maquina:[''],metodo:[''],material:[''],maoObra:[''],meioAmbiente:[''],medicao:[''],conclusao:''};
+  if(tipo==='5w2h')return{acoes:[{oque:'',porque:'',onde:'',quando:'',quem:'',como:'',quanto:''}]};
+  return{problema:'',planejar:'',executar:'',verificar:'',agir:'',resultado:''};
+}
+function anStatusClasse(s){ return s==='Concluída'?'concluida':(s==='Em revisão'?'revisao':'Aberta'); }
+function anDataBR(v){ if(!v)return '—'; const p=String(v).slice(0,10).split('-'); return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:String(v); }
+function renderizarAnalises(){
+  const lista=lerAnalises();
+  const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
+  set('an-total',lista.length);
+  set('an-abertas',lista.filter(a=>a.status==='Aberta').length);
+  set('an-revisao',lista.filter(a=>a.status==='Em revisão').length);
+  set('an-concluidas',lista.filter(a=>a.status==='Concluída').length);
+  renderizarRankingAnalises(lista);
+  const busca=(document.getElementById('an-busca')?.value||'').toLowerCase();
+  const tipo=document.getElementById('an-filtro-tipo')?.value||'';
+  const status=document.getElementById('an-filtro-status')?.value||'';
+  const filtradas=lista.filter(a=>(!tipo||a.tipo===tipo)&&(!status||a.status===status)&&(!busca||[a.titulo,a.equipamento,a.ordemNumero,a.ordemExterno,a.responsavel,a.dados?.causa,a.dados?.componente,a.dados?.causaRaiz].some(x=>String(x||'').toLowerCase().includes(busca))));
+  const tbody=document.getElementById('an-tabela'); if(!tbody)return;
+  if(!filtradas.length){tbody.innerHTML='<tr><td colspan="6" class="om-empty">Nenhuma análise encontrada. Comece por um 5 Porquês.</td></tr>';return;}
+  tbody.innerHTML=filtradas.map(a=>`<tr>
+    <td><strong>${escapeHtml(a.titulo||'(sem título)')}</strong>${a.dados?.causaRaiz?`<br><small class="text-muted">Causa raiz: ${escapeHtml(a.dados.causaRaiz)}</small>`:''}</td>
+    <td><span class="an-tipo">${escapeHtml(AN_TIPOS[a.tipo]||a.tipo)}</span></td>
+    <td>${escapeHtml(a.equipamento||'—')}${a.ordemNumero||a.ordemExterno?`<br><small class="text-muted">${escapeHtml([a.ordemNumero,a.ordemExterno?'Nº externo: '+a.ordemExterno:''].filter(Boolean).join(' · '))}</small>`:''}</td>
+    <td>${escapeHtml(anDataBR(a.data))}</td>
+    <td><span class="an-status ${anStatusClasse(a.status)}">${escapeHtml(a.status||'Aberta')}</span></td>
+    <td><button class="om-icon-btn" title="Baixar Word para o gestor" onclick="baixarAnaliseWord('${a.id}')"><i class="fas fa-file-word"></i></button><button class="om-icon-btn" title="Editar" onclick="novaAnalise('${a.tipo}','${a.id}')"><i class="fas fa-edit"></i></button><button class="om-icon-btn" title="Excluir" onclick="excluirAnalise('${a.id}')"><i class="fas fa-trash"></i></button></td></tr>`).join('');
+}
+function renderizarRankingAnalises(lista){
+  const area=document.getElementById('an-ranking'); if(!area)return;
+  const conta=(vals)=>{const m=new Map();vals.map(v=>String(v||'').trim()).filter(Boolean).forEach(v=>m.set(v,(m.get(v)||0)+1));return [...m.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5);};
+  const card=(titulo,itens)=>{
+    if(!itens.length)return `<div class="an-rank-card"><h5>${titulo}</h5><p class="text-muted">Sem dados ainda.</p></div>`;
+    const max=itens[0][1];
+    return `<div class="an-rank-card"><h5>${titulo}</h5>${itens.map(([nome,n])=>`<div class="an-rank-linha"><span>${escapeHtml(nome)}</span><strong>${n}</strong><span class="an-rank-barra"><span style="width:${Math.round(n/max*100)}%"></span></span></div>`).join('')}</div>`;
+  };
+  const cinco=lista.filter(a=>a.tipo==='5porques');
+  area.innerHTML=`<div class="an-ranking">${card('Causas mais repetidas',conta(cinco.map(a=>a.dados?.causa)))}${card('Componentes que mais falham',conta(cinco.map(a=>a.dados?.componente)))}${card('Equipamentos com mais análises',conta(lista.map(a=>a.equipamento)))}</div>`;
+}
+function anLinhaTexto(valor,classe,placeholder){
+  return `<div class="an-lista-item"><input class="form-control ${classe}" value="${escapeHtml(valor||'')}" maxlength="500" placeholder="${escapeHtml(placeholder||'')}"><button type="button" class="om-icon-btn" title="Remover" onclick="this.closest('.an-lista-item').remove()"><i class="fas fa-trash"></i></button></div>`;
+}
+function anAdicionarLinha(areaId,classe,placeholder){
+  const area=document.getElementById(areaId); if(!area)return;
+  area.insertAdjacentHTML('beforeend',anLinhaTexto('',classe,placeholder));
+  area.lastElementChild.querySelector('input')?.focus();
+}
+function anLinhaPreventiva(p){
+  p=p||{acao:'',responsavel:'',prazo:''};
+  return `<div class="an-lista-item an-prev-item"><input class="form-control an-prev-acao" value="${escapeHtml(p.acao||'')}" maxlength="500" placeholder="O que será feito para não acontecer de novo"><input class="form-control an-prev-resp" value="${escapeHtml(p.responsavel||'')}" maxlength="100" placeholder="Responsável" style="max-width:200px"><input type="date" class="form-control an-prev-prazo" value="${escapeHtml(p.prazo||'')}"><button type="button" class="om-icon-btn" title="Remover" onclick="this.closest('.an-lista-item').remove()"><i class="fas fa-trash"></i></button></div>`;
+}
+function anAdicionarPreventiva(){ const a=document.getElementById('an-preventivas'); if(a){a.insertAdjacentHTML('beforeend',anLinhaPreventiva());a.lastElementChild.querySelector('input')?.focus();} }
+function anLinha5W2H(a){
+  a=a||{};
+  const campo=(nome,rotulo,tipo)=>`<div><label>${rotulo}</label><input class="form-control an-5w-${nome}" type="${tipo||'text'}" value="${escapeHtml(a[nome]||'')}" maxlength="500"></div>`;
+  return `<div class="an-secao an-5w-item"><div class="om-form-grid">${campo('oque','O quê? *')}${campo('porque','Por quê?')}${campo('onde','Onde?')}${campo('quando','Quando?','date')}${campo('quem','Quem?')}${campo('quanto','Quanto custa?')}<div class="om-span-2"><label>Como?</label><input class="form-control an-5w-como" value="${escapeHtml(a.como||'')}" maxlength="800"></div><div><label>&nbsp;</label><button type="button" class="btn btn-outline-light" onclick="this.closest('.an-5w-item').remove()"><i class="fas fa-trash"></i> Remover ação</button></div></div></div>`;
+}
+function anAdicionar5W2H(){ const a=document.getElementById('an-5w-acoes'); if(a)a.insertAdjacentHTML('beforeend',anLinha5W2H()); }
+function anEspinhaSVG(d){
+  // Desenho simples da espinha: eixo + 6 ossos com os 6M e o problema na cabeça.
+  const rotulos=AN_6M.map(([,r])=>r);
+  const ossos=rotulos.map((r,i)=>{
+    const cima=i<3; const x=140+(i%3)*230; const y2=cima?55:245;
+    return `<line x1="${x}" y1="150" x2="${x+90}" y2="${y2}" stroke="#60a5fa" stroke-width="3"/><text x="${x+95}" y="${cima?50:262}" fill="#93c5fd" font-size="17" font-weight="bold">${escapeHtml(r)}</text>`;
+  }).join('');
+  const problema=String(d?.problema||'Problema').slice(0,42);
+  return `<div class="an-espinha"><svg viewBox="0 0 980 300" width="100%" style="min-width:640px" role="img" aria-label="Espinha de peixe"><line x1="40" y1="150" x2="790" y2="150" stroke="#e5e7eb" stroke-width="4"/>${ossos}<rect x="790" y="105" width="180" height="90" rx="12" fill="#1e3a8a" stroke="#60a5fa"/><text x="880" y="145" fill="#fff" font-size="15" font-weight="bold" text-anchor="middle">PROBLEMA</text><text x="880" y="170" fill="#bfdbfe" font-size="13" text-anchor="middle">${escapeHtml(problema)}</text></svg></div>`;
+}
+function anSecaoTipo(tipo,d){
+  if(tipo==='5porques'){
+    const porques=[0,1,2,3,4].map(i=>`<div><label>Porquê ${i+1}?</label><input class="form-control an-porque" value="${escapeHtml(d.porques?.[i]||'')}" maxlength="500" placeholder="${i===0?'Por que aconteceu?':'Por que isso aconteceu?'}" oninput="anSugerirCausaRaiz()"></div>`).join('');
+    return `<div class="an-secao om-span-full"><h5>Dinâmica dos 5 Porquês</h5>
+    <div class="om-form-grid">
+      <div class="om-span-2"><label>Descrição — detalhes da ocorrência</label><textarea class="form-control" id="an-descricao" maxlength="2000" placeholder="Narre os detalhes: quando, onde, como foi percebido, impacto...">${escapeHtml(d.descricao||'')}</textarea></div>
+      <div><label>Fato — o que é a ocorrência</label><textarea class="form-control" id="an-fato" maxlength="1000" placeholder="Ex.: Bomba parou por rolamento travado">${escapeHtml(d.fato||'')}</textarea></div>
+      <div><label>Componente que falhou</label><input class="form-control" id="an-componente" value="${escapeHtml(d.componente||'')}" maxlength="120" placeholder="Ex.: Rolamento 6205" list="an-componentes"><datalist id="an-componentes">${[...new Set(lerAnalises().map(a=>a.dados?.componente).filter(Boolean))].map(c=>`<option value="${escapeHtml(c)}">`).join('')}</datalist></div>
+      <div><label>Causa (para o ranking)</label><select class="form-control" id="an-causa"><option value="">Selecione...</option>${AN_CAUSAS.map(c=>`<option ${d.causa===c?'selected':''}>${c}</option>`).join('')}</select></div>
+      ${porques}
+      <div class="om-span-2"><label>Causa raiz (normalmente o último porquê)</label><input class="form-control" id="an-causa-raiz" value="${escapeHtml(d.causaRaiz||'')}" maxlength="500" placeholder="Preenche sozinho com o último porquê; ajuste se precisar"></div>
+    </div>
+    <label style="margin-top:8px">Corretivas — o que foi feito para colocar para rodar (pode ser mais de uma)</label>
+    <div id="an-corretivas">${(d.corretivas?.length?d.corretivas:['']).map(c=>anLinhaTexto(c,'an-corretiva','Ex.: Trocado o rolamento e alinhado o conjunto')).join('')}</div>
+    <button type="button" class="btn btn-outline-light btn-sm" onclick="anAdicionarLinha('an-corretivas','an-corretiva','Outra corretiva')"><i class="fas fa-plus"></i> Adicionar corretiva</button>
+    <label style="margin-top:14px">Preventivas — o que será feito para não acontecer de novo (pode ser mais de uma)</label>
+    <div id="an-preventivas">${(d.preventivas?.length?d.preventivas:[{}]).map(p=>anLinhaPreventiva(p)).join('')}</div>
+    <button type="button" class="btn btn-outline-light btn-sm" onclick="anAdicionarPreventiva()"><i class="fas fa-plus"></i> Adicionar preventiva</button>
+    </div>`;
+  }
+  if(tipo==='ishikawa'){
+    return `<div class="an-secao om-span-full"><h5>Espinha de Peixe — Ishikawa 6M</h5>
+    <label>Problema (cabeça do peixe) *</label><input class="form-control" id="an-problema" value="${escapeHtml(d.problema||'')}" maxlength="300" placeholder="Ex.: Paradas repetidas da bomba" oninput="document.getElementById('an-espinha-area').innerHTML=anEspinhaSVG({problema:this.value})">
+    <div id="an-espinha-area">${anEspinhaSVG(d)}</div>
+    <div class="om-form-grid">${AN_6M.map(([chave,rotulo])=>`<div class="an-secao"><h5>${rotulo}</h5><div id="an-6m-${chave}">${(d[chave]?.length?d[chave]:['']).map(c=>anLinhaTexto(c,'an-6m-'+chave,'Causa em '+rotulo)).join('')}</div><button type="button" class="btn btn-outline-light btn-sm" onclick="anAdicionarLinha('an-6m-${chave}','an-6m-${chave}','Outra causa')"><i class="fas fa-plus"></i> Adicionar causa</button></div>`).join('')}</div>
+    <label>Conclusão / causa mais provável</label><textarea class="form-control" id="an-conclusao" maxlength="1500">${escapeHtml(d.conclusao||'')}</textarea></div>`;
+  }
+  if(tipo==='5w2h'){
+    return `<div class="an-secao om-span-full"><h5>Plano de ação 5W2H</h5><div id="an-5w-acoes">${(d.acoes?.length?d.acoes:[{}]).map(a=>anLinha5W2H(a)).join('')}</div><button type="button" class="btn btn-outline-light btn-sm" onclick="anAdicionar5W2H()"><i class="fas fa-plus"></i> Adicionar ação</button></div>`;
+  }
+  return `<div class="an-secao om-span-full"><h5>Ciclo PDCA</h5><div class="om-form-grid">
+    <div class="om-span-2"><label>Problema / objetivo</label><textarea class="form-control" id="an-pdca-problema" maxlength="1000">${escapeHtml(d.problema||'')}</textarea></div>
+    <div><label>P — Planejar</label><textarea class="form-control" id="an-pdca-planejar" maxlength="2000" placeholder="Meta, causas, plano...">${escapeHtml(d.planejar||'')}</textarea></div>
+    <div><label>D — Executar</label><textarea class="form-control" id="an-pdca-executar" maxlength="2000" placeholder="O que foi feito, quando, por quem...">${escapeHtml(d.executar||'')}</textarea></div>
+    <div><label>C — Verificar</label><textarea class="form-control" id="an-pdca-verificar" maxlength="2000" placeholder="Resultado medido, antes x depois...">${escapeHtml(d.verificar||'')}</textarea></div>
+    <div><label>A — Agir</label><textarea class="form-control" id="an-pdca-agir" maxlength="2000" placeholder="Padronizar ou corrigir e girar de novo...">${escapeHtml(d.agir||'')}</textarea></div>
+    <div class="om-span-2"><label>Resultado / conclusão</label><textarea class="form-control" id="an-pdca-resultado" maxlength="1500">${escapeHtml(d.resultado||'')}</textarea></div>
+    </div></div>`;
+}
+let anCausaRaizSugerida='';
+function anSugerirCausaRaiz(){
+  const porques=[...document.querySelectorAll('.an-porque')].map(i=>i.value.trim()).filter(Boolean);
+  const ultimo=porques[porques.length-1]||'';
+  const campo=document.getElementById('an-causa-raiz');
+  if(campo&&(!campo.value.trim()||campo.value.trim()===anCausaRaizSugerida))campo.value=ultimo;
+  anCausaRaizSugerida=ultimo;
+}
+function novaAnalise(tipo,id=null){
+  const area=document.getElementById('an-form-area'); if(!area)return;
+  const atual=id?lerAnalises().find(a=>a.id===id):null;
+  if(atual)tipo=atual.tipo;
+  const d={...anDadosVazios(tipo),...(atual?.dados||{})};
+  const v=k=>escapeHtml(atual?.[k]??'');
+  const ordens=lerOrdens();
+  anCausaRaizSugerida='';
+  area.innerHTML=`<section class="om-form" id="an-editor"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><h3><i class="fas fa-search-plus"></i> ${atual?'Editar':'Nova'} análise — ${escapeHtml(AN_TIPOS[tipo])}</h3><button class="btn btn-sm btn-outline-light" onclick="fecharFormAnalise()">Fechar</button></div>
+  <form id="form-analise" data-analise-id="${atual?atual.id:''}" data-tipo="${tipo}" onsubmit="salvarAnalise(event)">
+  <div class="om-form-grid">
+    <div class="om-span-2"><label>Título da análise *</label><input class="form-control" name="titulo" value="${v('titulo')}" required maxlength="200" placeholder="Ex.: Falha repetida da bomba BBA-01"></div>
+    <div><label>Status</label><select class="form-control" name="status">${['Aberta','Em revisão','Concluída'].map(s=>`<option ${((atual?.status||'Aberta')===s)?'selected':''}>${s}</option>`).join('')}</select></div>
+    <div><label>Equipamento / TAG</label><input class="form-control" name="equipamento" id="an-equipamento" value="${v('equipamento')}" maxlength="120" placeholder="Ex.: BBA-01"></div>
+    <div><label>Ordem ligada (existente)</label><select class="form-control" name="ordemId" id="an-ordem-select" onchange="anAoEscolherOrdem()"><option value="">Sem ordem / digitar ao lado</option>${ordens.map(o=>`<option value="${escapeHtml(o.id)}" ${atual?.ordemId===o.id?'selected':''}>${escapeHtml(o.numero||'')}${o.numeroExterno?' · Nº externo: '+escapeHtml(o.numeroExterno):''} — ${escapeHtml(o.equipamento||'')}</option>`).join('')}</select></div>
+    <div><label>Ou número da ordem (digitar)</label><input class="form-control" name="ordemManual" value="${escapeHtml(atual&&!atual.ordemId?(atual.ordemExterno||atual.ordemNumero||''):'')}" maxlength="80" placeholder="Ex.: número do TOTVS"></div>
+    <div><label>Data</label><input class="form-control" name="data" type="date" value="${v('data')||dataLocalISO()}"></div>
+    <div><label>Responsável pela análise</label><input class="form-control" name="responsavel" value="${v('responsavel')}" maxlength="120"></div>
+    ${anSecaoTipo(tipo,d)}
+    <div class="om-span-full"><label>Observações</label><textarea class="form-control" name="observacoes" maxlength="2000">${v('observacoes')}</textarea></div>
+  </div>
+  <div class="om-actions"><button class="btn btn-primary" type="submit"><i class="fas fa-save"></i> Salvar análise</button><button class="btn btn-outline-light" type="button" onclick="fecharFormAnalise()">Cancelar</button></div>
+  </form></section>`;
+  area.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function anAoEscolherOrdem(){
+  const sel=document.getElementById('an-ordem-select');
+  const ordem=lerOrdens().find(o=>o.id===sel?.value);
+  const eq=document.getElementById('an-equipamento');
+  if(ordem&&eq&&!eq.value.trim())eq.value=ordem.equipamento||'';
+}
+function fecharFormAnalise(){ const a=document.getElementById('an-form-area'); if(a)a.innerHTML=''; }
+function anColetarDados(tipo){
+  const val=id=>document.getElementById(id)?.value.trim()||'';
+  const textos=classe=>[...document.querySelectorAll('.'+classe)].map(i=>i.value.trim()).filter(Boolean);
+  if(tipo==='5porques')return{descricao:val('an-descricao'),fato:val('an-fato'),
+    porques:[...document.querySelectorAll('.an-porque')].map(i=>i.value.trim()),
+    causaRaiz:val('an-causa-raiz'),componente:val('an-componente'),causa:val('an-causa'),
+    corretivas:textos('an-corretiva'),
+    preventivas:[...document.querySelectorAll('.an-prev-item')].map(r=>({acao:r.querySelector('.an-prev-acao').value.trim(),responsavel:r.querySelector('.an-prev-resp').value.trim(),prazo:r.querySelector('.an-prev-prazo').value})).filter(p=>p.acao)};
+  if(tipo==='ishikawa'){const d={problema:val('an-problema'),conclusao:val('an-conclusao')};AN_6M.forEach(([c])=>d[c]=textos('an-6m-'+c));return d;}
+  if(tipo==='5w2h')return{acoes:[...document.querySelectorAll('.an-5w-item')].map(r=>({oque:r.querySelector('.an-5w-oque').value.trim(),porque:r.querySelector('.an-5w-porque').value.trim(),onde:r.querySelector('.an-5w-onde').value.trim(),quando:r.querySelector('.an-5w-quando').value,quem:r.querySelector('.an-5w-quem').value.trim(),como:r.querySelector('.an-5w-como').value.trim(),quanto:r.querySelector('.an-5w-quanto').value.trim()})).filter(a=>a.oque)};
+  return{problema:val('an-pdca-problema'),planejar:val('an-pdca-planejar'),executar:val('an-pdca-executar'),verificar:val('an-pdca-verificar'),agir:val('an-pdca-agir'),resultado:val('an-pdca-resultado')};
+}
+function salvarAnalise(event){
+  event.preventDefault();
+  const form=event.target; const tipo=form.dataset.tipo; const id=form.dataset.analiseId||null;
+  const fd=new FormData(form);
+  const ordem=lerOrdens().find(o=>o.id===fd.get('ordemId'));
+  const manual=String(fd.get('ordemManual')||'').trim();
+  const dados={tipo,titulo:String(fd.get('titulo')||'').trim(),equipamento:String(fd.get('equipamento')||'').trim(),
+    ordemId:ordem?ordem.id:'',ordemNumero:ordem?(ordem.numero||''):'',ordemExterno:ordem?(ordem.numeroExterno||''):manual,
+    data:String(fd.get('data')||''),responsavel:String(fd.get('responsavel')||'').trim(),
+    status:String(fd.get('status')||'Aberta'),observacoes:String(fd.get('observacoes')||'').trim(),
+    dados:anColetarDados(tipo),atualizadaEm:new Date().toISOString()};
+  if(!dados.titulo){alert('Dê um título à análise.');return;}
+  const lista=lerAnalises();
+  if(id){const i=lista.findIndex(a=>a.id===id);if(i<0){alert('Análise não encontrada.');return;}lista[i]={...lista[i],...dados};}
+  else lista.unshift({id:`an_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,...dados,criadaEm:new Date().toISOString()});
+  if(salvarAnalises(lista)){fecharFormAnalise();renderizarAnalises();alert(id?'Análise atualizada com sucesso.':'Análise salva com sucesso.');}
+}
+function excluirAnalise(id){
+  if(!confirm('Excluir esta análise?'))return;
+  if(salvarAnalises(lerAnalises().filter(a=>a.id!==id)))renderizarAnalises();
+}
+// ---- Word editável (.doc) para o gestor revisar ----
+function anWordTabela(cabecalho,linhas){
+  const th=cabecalho.map(c=>`<th style="background:#1e3a8a;color:#fff;border:1px solid #94a3b8;padding:6px;text-align:left">${escapeHtml(c)}</th>`).join('');
+  const trs=linhas.map(l=>`<tr>${l.map(c=>`<td style="border:1px solid #94a3b8;padding:6px;vertical-align:top">${escapeHtml(String(c??'')).replace(/\n/g,'<br>')}</td>`).join('')}</tr>`).join('');
+  return `<table style="border-collapse:collapse;width:100%;margin:8px 0 16px"><tr>${th}</tr>${trs||`<tr><td colspan="${cabecalho.length}" style="border:1px solid #94a3b8;padding:6px">—</td></tr>`}</table>`;
+}
+function anWordCorpo(a){
+  const d=a.dados||{};
+  if(a.tipo==='5porques'){
+    const porques=(d.porques||[]).map((p,i)=>[`Porquê ${i+1}?`,p||'—']);
+    return `<h2>Descrição da ocorrência</h2><p>${escapeHtml(d.descricao||'—').replace(/\n/g,'<br>')}</p>
+    <h2>Fato</h2><p>${escapeHtml(d.fato||'—')}</p>
+    <p><b>Componente que falhou:</b> ${escapeHtml(d.componente||'—')} &nbsp; <b>Causa:</b> ${escapeHtml(d.causa||'—')}</p>
+    <h2>5 Porquês</h2>${anWordTabela(['Pergunta','Resposta'],porques)}
+    <h2>Causa raiz</h2><p><b>${escapeHtml(d.causaRaiz||'—')}</b></p>
+    <h2>Corretivas — o que foi feito para colocar para rodar</h2>${anWordTabela(['#','Corretiva'],(d.corretivas||[]).map((c,i)=>[i+1,c]))}
+    <h2>Preventivas — o que será feito para não acontecer de novo</h2>${anWordTabela(['#','Preventiva','Responsável','Prazo'],(d.preventivas||[]).map((p,i)=>[i+1,p.acao,p.responsavel||'—',anDataBR(p.prazo)]))}`;
+  }
+  if(a.tipo==='ishikawa'){
+    return `<h2>Problema</h2><p><b>${escapeHtml(d.problema||'—')}</b></p>
+    <h2>Espinha de Peixe — causas por categoria (6M)</h2>${anWordTabela(['Categoria','Causas'],AN_6M.map(([c,r])=>[r,(d[c]||[]).join('\n')||'—']))}
+    <h2>Conclusão / causa mais provável</h2><p>${escapeHtml(d.conclusao||'—').replace(/\n/g,'<br>')}</p>`;
+  }
+  if(a.tipo==='5w2h'){
+    return `<h2>Plano de ação 5W2H</h2>${anWordTabela(['O quê?','Por quê?','Onde?','Quando?','Quem?','Como?','Quanto custa?'],(d.acoes||[]).map(x=>[x.oque,x.porque,x.onde,anDataBR(x.quando),x.quem,x.como,x.quanto]))}`;
+  }
+  return `<h2>Problema / objetivo</h2><p>${escapeHtml(d.problema||'—').replace(/\n/g,'<br>')}</p>
+  ${anWordTabela(['Etapa','Registro'],[['P — Planejar',d.planejar||'—'],['D — Executar',d.executar||'—'],['C — Verificar',d.verificar||'—'],['A — Agir',d.agir||'—']])}
+  <h2>Resultado / conclusão</h2><p>${escapeHtml(d.resultado||'—').replace(/\n/g,'<br>')}</p>`;
+}
+function anWordHTML(a){
+  const ordem=[a.ordemNumero,a.ordemExterno?'Nº externo (TOTVS): '+a.ordemExterno:''].filter(Boolean).join(' · ')||'—';
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${escapeHtml(a.titulo||'Análise PCM')}</title>
+  <style>body{font-family:Calibri,Arial,sans-serif;color:#111827;font-size:12pt}h1{color:#1e3a8a;font-size:20pt;margin-bottom:2px}h2{color:#1e3a8a;font-size:14pt;margin:18px 0 6px}.sub{color:#475569;margin-top:0}.rodape{color:#64748b;font-size:10pt;margin-top:24px}</style></head><body>
+  <h1>${escapeHtml(AN_TIPOS[a.tipo]||'Análise PCM')} — ${escapeHtml(a.titulo||'')}</h1>
+  <p class="sub">Análise PCM · PCM Pro · documento para revisão do gestor</p>
+  ${anWordTabela(['Campo','Informação'],[['Equipamento / TAG',a.equipamento||'—'],['Ordem ligada',ordem],['Data',anDataBR(a.data)],['Responsável pela análise',a.responsavel||'—'],['Status',a.status||'Aberta']])}
+  ${anWordCorpo(a)}
+  ${a.observacoes?`<h2>Observações</h2><p>${escapeHtml(a.observacoes).replace(/\n/g,'<br>')}</p>`:''}
+  <p class="rodape">Gerado pelo PCM Pro em ${new Date().toLocaleString('pt-BR')}. Documento editável para revisão.</p>
+  </body></html>`;
+}
+function baixarAnaliseWord(id){
+  const a=lerAnalises().find(x=>x.id===id); if(!a)return;
+  const slug=String(a.titulo||'analise').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'analise';
+  const blob=new Blob(['\ufeff'+anWordHTML(a)],{type:'application/msword;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);const link=document.createElement('a');
+  link.href=url;link.download=`analise-${a.tipo}-${slug}.doc`;link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),4000);
+}
+function baixarTodasAnalisesWord(){
+  const lista=lerAnalises();
+  if(!lista.length){alert('Nenhuma análise para baixar.');return;}
+  lista.forEach((a,i)=>setTimeout(()=>baixarAnaliseWord(a.id),i*700));
+  alert(`Baixando ${lista.length} análise(s) em Word, um arquivo por análise. Se o navegador perguntar, permita vários downloads.`);
 }
