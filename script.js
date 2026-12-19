@@ -2907,7 +2907,7 @@ function gerarMapa52(){
   html+='</tr></thead><tbody>';
   linhas.forEach(d=>{
     html+=`<tr><td><strong>${d.plano} • ${d.equipamento}</strong><br><small>${d.descricao} • FT ${d.ft} • ${d.equipe}</small></td>`;
-    for(let i=1;i<=52;i++)html+=`<td><span class="mapa52-cell${d.semanas.has(i)?(d.equipe==='Elétrica'?' on-ele':' on-mec'):''}" style="background:${d.semanas.has(i)?(d.equipe==='Elétrica'?'#f97316':'#1e3a8a'):'#1e293b'}"></span></td>`;
+    for(let i=1;i<=52;i++)html+=`<td><span class="mapa52-cell${d.semanas.has(i)?(d.equipe==='Elétrica'?' on-ele':' on-mec'):''}" style="background:${d.semanas.has(i)?(d.equipe==='Elétrica'?'#f97316':'#172554'):'#1e293b'}"></span></td>`;
     html+='</tr>';
   });
   html+='</tbody></table>';
@@ -3851,7 +3851,7 @@ function anEspinhaSVG(d){
     return `<line x1="${x}" y1="150" x2="${x+90}" y2="${y2}" stroke="#60a5fa" stroke-width="3"/><text x="${x+95}" y="${cima?50:262}" fill="#93c5fd" font-size="17" font-weight="bold">${escapeHtml(r)}</text>`;
   }).join('');
   const problema=String(d?.problema||'Problema').slice(0,42);
-  return `<div class="an-espinha"><svg viewBox="0 0 980 300" width="100%" style="min-width:640px" role="img" aria-label="Espinha de peixe"><line x1="40" y1="150" x2="790" y2="150" stroke="#e5e7eb" stroke-width="4"/>${ossos}<rect x="790" y="105" width="180" height="90" rx="12" fill="#1e3a8a" stroke="#60a5fa"/><text x="880" y="145" fill="#fff" font-size="15" font-weight="bold" text-anchor="middle">PROBLEMA</text><text x="880" y="170" fill="#bfdbfe" font-size="13" text-anchor="middle">${escapeHtml(problema)}</text></svg></div>`;
+  return `<div class="an-espinha"><svg viewBox="0 0 980 300" width="100%" style="min-width:640px" role="img" aria-label="Espinha de peixe"><line x1="40" y1="150" x2="790" y2="150" stroke="#e5e7eb" stroke-width="4"/>${ossos}<rect x="790" y="105" width="180" height="90" rx="12" fill="#172554" stroke="#60a5fa"/><text x="880" y="145" fill="#fff" font-size="15" font-weight="bold" text-anchor="middle">PROBLEMA</text><text x="880" y="170" fill="#bfdbfe" font-size="13" text-anchor="middle">${escapeHtml(problema)}</text></svg></div>`;
 }
 function anSecaoTipo(tipo,d){
   if(tipo==='5porques'){
@@ -3967,7 +3967,7 @@ function excluirAnalise(id){
 }
 // ---- Word editável (.doc) para o gestor revisar ----
 function anWordTabela(cabecalho,linhas){
-  const th=cabecalho.map(c=>`<th style="background:#1e3a8a;color:#fff;border:1px solid #94a3b8;padding:6px;text-align:left">${escapeHtml(c)}</th>`).join('');
+  const th=cabecalho.map(c=>`<th style="background:#172554;color:#fff;border:1px solid #94a3b8;padding:6px;text-align:left">${escapeHtml(c)}</th>`).join('');
   const trs=linhas.map(l=>`<tr>${l.map(c=>`<td style="border:1px solid #94a3b8;padding:6px;vertical-align:top">${escapeHtml(String(c??'')).replace(/\n/g,'<br>')}</td>`).join('')}</tr>`).join('');
   return `<table style="border-collapse:collapse;width:100%;margin:8px 0 16px"><tr>${th}</tr>${trs||`<tr><td colspan="${cabecalho.length}" style="border:1px solid #94a3b8;padding:6px">—</td></tr>`}</table>`;
 }
@@ -3998,7 +3998,7 @@ function anWordCorpo(a){
 function anWordHTML(a){
   const ordem=[a.ordemNumero,a.ordemExterno?'Nº externo (TOTVS): '+a.ordemExterno:''].filter(Boolean).join(' · ')||'—';
   return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${escapeHtml(a.titulo||'Análise PCM')}</title>
-  <style>body{font-family:Calibri,Arial,sans-serif;color:#111827;font-size:12pt}h1{color:#1e3a8a;font-size:20pt;margin-bottom:2px}h2{color:#1e3a8a;font-size:14pt;margin:18px 0 6px}.sub{color:#475569;margin-top:0}.rodape{color:#64748b;font-size:10pt;margin-top:24px}</style></head><body>
+  <style>body{font-family:Calibri,Arial,sans-serif;color:#111827;font-size:12pt}h1{color:#172554;font-size:20pt;margin-bottom:2px}h2{color:#172554;font-size:14pt;margin:18px 0 6px}.sub{color:#475569;margin-top:0}.rodape{color:#64748b;font-size:10pt;margin-top:24px}</style></head><body>
   <h1>${escapeHtml(AN_TIPOS[a.tipo]||'Análise PCM')} — ${escapeHtml(a.titulo||'')}</h1>
   ${anWordTabela(['Campo','Informação'],[['Equipamento / TAG',a.equipamento||'—'],['Ordem ligada',ordem],['Data',anDataBR(a.data)],['Responsável pela análise',a.responsavel||'—'],['Status',a.status||'Aberta']])}
   ${anWordCorpo(a)}
