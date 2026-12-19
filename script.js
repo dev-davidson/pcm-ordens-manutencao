@@ -300,7 +300,11 @@ document.querySelectorAll('.page').forEach(page => page.classList.remove('active
 document.getElementById(`page-${pageId}`).classList.add('active');
 
 document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
-document.querySelector(`[data-page="${pageId}"]`).classList.add('active');
+document.querySelector(`[data-page="${pageId}"]`)?.classList.add('active');
+const grupoFerramentas=['documentacao','agenda','codigos','dashboard-executivo'].includes(pageId);
+document.getElementById('nav-ferramentas-toggle')?.classList.toggle('has-active',grupoFerramentas);
+if(grupoFerramentas)definirMenuFerramentas(true);
+if(typeof atualizarAlertaVencidas==='function')atualizarAlertaVencidas();
 
 if (pageId === 'dashboard') atualizarDashboard();
 if (pageId === 'historico') exibirHistorico();
@@ -341,6 +345,7 @@ return Number.isFinite(minutos) && /[:h]|min/i.test(String(texto)) ? minutos / 6
 }
 
 function atualizarDashboard() {
+atualizarAlertaVencidas();
 carregarUltimosCalculos();
 atualizarCardsDashboard();
 atualizarGraficosDashboard();
@@ -1100,7 +1105,7 @@ function abrirEquipamento(id){
       <td>${escapeHtml(o.descricao||'—')}<br><small class="text-muted">${escapeHtml(o.equipamento||'')}</small></td>
       <td>${escapeHtml(o.tipo||'—')}</td>
       <td><span class="om-status" data-status="${escapeHtml(o.status||'')}">${escapeHtml(o.status||'—')}</span></td>
-      <td>${escapeHtml(o.dataPrevista||'—')}</td>
+      <td>${escapeHtml(o.dataPrevista||'—')}${ordemVencida(o,hojeISO)?`<br><span class="om-atraso">${diasAtrasoOrdem(o,hojeISO)} dia${diasAtrasoOrdem(o,hojeISO)===1?'':'s'} de atraso</span>`:''}</td>
     </tr>`).join('')
     : '<tr><td colspan="5" class="om-empty">Nenhuma ordem de manutenção com esta tag no campo equipamento.</td></tr>';
   area.innerHTML = `<section class="eq-detalhe" id="eq-detalhe">
@@ -2123,8 +2128,67 @@ function salvarOrdemManutencao(event,id){
  if(salvarOrdens(lista)){const salva=id?lista.find(o=>o.id===id):lista[0];atualizarPlanoAposConclusao(salva);baixarPecasAposConclusao(salva);fecharFormOM();renderizarOrdens();alert(id?'Ordem atualizada com sucesso.':'Ordem criada com sucesso.');}
 }
 function fecharFormOM(){document.getElementById('om-form-area').innerHTML='';}
+
+// ===== Menu Ferramentas (dropdown) e alerta de ordens vencidas =====
+function definirMenuFerramentas(aberto){
+  const grupo=document.getElementById('nav-ferramentas');
+  const toggle=document.getElementById('nav-ferramentas-toggle');
+  if(!grupo)return;
+  grupo.classList.toggle('aberto',!!aberto);
+  if(toggle)toggle.setAttribute('aria-expanded',aberto?'true':'false');
+  try{localStorage.setItem('pcm_menu_ferramentas_aberto',aberto?'1':'0');}catch(e){}
+}
+function alternarMenuFerramentas(){
+  const grupo=document.getElementById('nav-ferramentas');
+  definirMenuFerramentas(!(grupo&&grupo.classList.contains('aberto')));
+}
+function restaurarMenuFerramentas(){
+  let aberto=false;
+  try{aberto=localStorage.getItem('pcm_menu_ferramentas_aberto')==='1';}catch(e){}
+  definirMenuFerramentas(aberto);
+}
+// Ordem vencida: aberta (não concluída/encerrada/cancelada) com data prevista anterior a hoje.
+function ordemVencida(o,hojeISO){
+  const dp=String(o?.dataPrevista||'').slice(0,10);
+  return !!dp && dp<hojeISO && !['Concluída','Encerrada','Cancelada'].includes(o.status);
+}
+function diasAtrasoOrdem(o,hojeISO){
+  const dp=String(o?.dataPrevista||'').slice(0,10);
+  if(!dp)return 0;
+  const a=new Date(dp+'T00:00:00'), b=new Date(hojeISO+'T00:00:00');
+  return Math.max(0,Math.round((b-a)/86400000));
+}
+function ordensVencidas(lista,hojeISO){
+  return (lista||[]).filter(o=>ordemVencida(o,hojeISO))
+    .map(o=>({...o,_diasAtraso:diasAtrasoOrdem(o,hojeISO),_equipe:progEquipeOrdem(o)}))
+    .sort((a,b)=>String(a.dataPrevista).localeCompare(String(b.dataPrevista)));
+}
+function atualizarAlertaVencidas(){
+  const banner=document.getElementById('alerta-vencidas');
+  const badge=document.getElementById('nav-ordens-vencidas');
+  if(!usuarioAtual){if(banner)banner.style.display='none';if(badge)badge.style.display='none';return;}
+  const vencidas=ordensVencidas(lerOrdens(),dataLocalISO());
+  if(badge){badge.textContent=vencidas.length;badge.style.display=vencidas.length?'':'none';}
+  if(!banner)return;
+  if(!vencidas.length){banner.style.display='none';banner.innerHTML='';return;}
+  const porEquipe=['Mecânica','Elétrica','Sem equipe'].map(eq=>{
+    const n=vencidas.filter(o=>o._equipe===eq).length;
+    return n?`${eq}: ${n}`:null;
+  }).filter(Boolean).join(' · ');
+  const antigas=vencidas.slice(0,5).map(o=>`<li><strong>${escapeHtml(o.numero||'')}</strong>${o.numeroExterno?`<span>Nº externo: ${escapeHtml(o.numeroExterno)}</span>`:''}<span>${escapeHtml(o.equipamento||'')}</span><span>${escapeHtml(o._equipe)}</span><span class="atraso">${o._diasAtraso} dia${o._diasAtraso===1?'':'s'} de atraso</span></li>`).join('');
+  banner.innerHTML=`<div class="alerta-vencidas-topo"><div><h3><i class="fas fa-exclamation-triangle"></i> ${vencidas.length} ordem${vencidas.length===1?'':'ns'} vencida${vencidas.length===1?'':'s'}</h3><p>${escapeHtml(porEquipe)}</p></div><button type="button" class="btn" onclick="verOrdensVencidas()">Ver vencidas</button></div><ul class="alerta-vencidas-lista">${antigas}</ul>${vencidas.length>5?`<p style="margin-top:10px">E mais ${vencidas.length-5} — clique em Ver vencidas para a lista completa.</p>`:''}`;
+  banner.style.display='';
+}
+function verOrdensVencidas(){
+  const filtro=document.getElementById('om-filtro-vencimento');
+  if(filtro)filtro.value='vencidas';
+  const status=document.getElementById('om-filtro-status');
+  if(status)status.value='';
+  alternarPagina('ordens');
+}
+
 function renderizarOrdens(){
- const lista=lerOrdens(); const busca=(document.getElementById('om-busca')?.value||'').toLowerCase(); const status=document.getElementById('om-filtro-status')?.value||''; const tipo=document.getElementById('om-filtro-tipo')?.value||''; const equipe=document.getElementById('om-filtro-equipe')?.value||'';
+ const lista=lerOrdens(); const busca=(document.getElementById('om-busca')?.value||'').toLowerCase(); const status=document.getElementById('om-filtro-status')?.value||''; const tipo=document.getElementById('om-filtro-tipo')?.value||''; const equipe=document.getElementById('om-filtro-equipe')?.value||''; const vencimento=document.getElementById('om-filtro-vencimento')?.value||''; const hojeISO=dataLocalISO();
  const abertas=lista.filter(o=>!['Concluída','Encerrada','Cancelada'].includes(o.status));
  const quebra=(arr,fn)=>['Mecânica','Elétrica','Sem equipe'].map(eq=>{const sub=arr.filter(o=>progEquipeOrdem(o)===eq);return sub.length?`${eq} ${fn(sub)}`:null;}).filter(Boolean).join(' · ')||'—';
  document.getElementById('om-total-abertas').textContent=abertas.length;
@@ -2133,7 +2197,9 @@ function renderizarOrdens(){
  document.getElementById('om-total-concluidas').textContent=lista.filter(o=>['Concluída','Encerrada'].includes(o.status)).length;
  document.getElementById('om-hh-abertas').textContent=fmtHHDecimal(abertas.reduce((s,o)=>s+hhTotalOrdem(o),0));
  const elHH=document.getElementById('om-hh-equipes'); if(elHH)elHH.textContent=quebra(abertas,sub=>fmtHHDecimal(sub.reduce((s,o)=>s+hhTotalOrdem(o),0))+' HH');
- const filtradas=lista.filter(o=>(!status||o.status===status)&&(!tipo||o.tipo===tipo)&&(!equipe||progEquipeOrdem(o)===equipe)&&(!busca||[o.numero,o.numeroExterno,o.equipamento,o.descricao,o.setor,o.responsavel,progEquipeOrdem(o)].some(x=>String(x||'').toLowerCase().includes(busca))));
+ let filtradas=lista.filter(o=>(!status||o.status===status)&&(!tipo||o.tipo===tipo)&&(!equipe||progEquipeOrdem(o)===equipe)&&(!vencimento||(vencimento==='vencidas'?ordemVencida(o,hojeISO):!ordemVencida(o,hojeISO)))&&(!busca||[o.numero,o.numeroExterno,o.equipamento,o.descricao,o.setor,o.responsavel,progEquipeOrdem(o)].some(x=>String(x||'').toLowerCase().includes(busca))));
+ if(vencimento==='vencidas')filtradas=filtradas.slice().sort((a,b)=>String(a.dataPrevista).localeCompare(String(b.dataPrevista)));
+ atualizarAlertaVencidas();
  const tbody=document.getElementById('om-tabela'); if(!filtradas.length){tbody.innerHTML='<tr><td colspan="8" class="om-empty">Nenhuma ordem encontrada para os filtros selecionados.</td></tr>';return;}
  tbody.innerHTML=filtradas.map(o=>{const eq=progEquipeOrdem(o);const q=qtdTecnicosOrdem(o);return `<tr><td><strong>${escapeHtml(o.numero)}</strong>${o.numeroExterno?`<br><small class="text-muted">Nº externo: ${escapeHtml(o.numeroExterno)}</small>`:''}<br><small class="text-muted">${escapeHtml(o.dataAbertura||'')}</small></td><td>${escapeHtml(o.equipamento)}<br><small class="text-muted">${escapeHtml(o.setor||'')}</small></td><td><span class="pl-equipe ${escapeHtml(eq)}">${escapeHtml(eq)}</span>${o.responsavel&&normalizarTextoEq(o.responsavel)!==normalizarTextoEq(eq)?`<br><small class="text-muted">${escapeHtml(o.responsavel)}</small>`:''}</td><td>${escapeHtml(o.tipo)}<br><span class="om-prioridade ${escapeHtml(o.prioridade)}">${escapeHtml(o.prioridade)}</span></td><td>${escapeHtml(o.dataPrevista||'—')}</td><td><span class="om-status" data-status="${escapeHtml(o.status)}">${escapeHtml(o.status)}</span>${(()=>{const ck=checklistProgresso(o);return ck.total?`<br><span class="om-check-progresso-lista" title="Checklist: ${ck.feitas} de ${ck.total} tarefas feitas">☑ ${ck.feitas}/${ck.total}</span><span class="om-check-mini"><span style="width:${ck.pct}%"></span></span>`:'';})()}</td><td><strong>${fmtHHDecimal(hhTotalOrdem(o))} HH</strong><br><small class="text-muted">${fmtHHDecimal(o.hhPrevista)}h x ${q} téc.</small></td><td><button class="om-icon-btn" title="Editar" onclick="novaOrdemManutencao('${o.id}')"><i class="fas fa-edit"></i></button><button class="om-icon-btn" title="Imprimir" onclick="imprimirOrdem('${o.id}')"><i class="fas fa-print"></i></button><button class="om-icon-btn" title="Excluir" onclick="excluirOrdem('${o.id}')"><i class="fas fa-trash"></i></button></td></tr>`;}).join('');
 }
@@ -2489,7 +2555,8 @@ const anotacao = lerListaLocalStorage(`pcm_anotacoes_${usuarioAtual}`).find(a =>
 if (anotacao) abrirModalAlterar(id, anotacao.texto || '');
 });
 
-document.querySelectorAll('.nav-item').forEach(item => {
+restaurarMenuFerramentas();
+document.querySelectorAll('.nav-item[data-page]').forEach(item => {
 item.addEventListener('click', (e) => {
 e.preventDefault();
 alternarPagina(item.dataset.page);
@@ -2560,7 +2627,7 @@ reader.readAsText(file);
   const close=()=>{sb.classList.remove('open');sync();};
   if(tg) tg.addEventListener('click',()=>setTimeout(sync,0));
   backdrop.addEventListener('click',close);
-  sb.querySelectorAll('.nav-item').forEach(a=>a.addEventListener('click',close));
+  sb.querySelectorAll('.nav-item[data-page]').forEach(a=>a.addEventListener('click',close));
   window.addEventListener('resize',()=>{if(window.innerWidth>1024)close();});
 })();
 

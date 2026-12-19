@@ -8,6 +8,7 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 - Regra de tempos em todo o sistema: abaixo de 60, minutos (ex.: 49 min); de 60 em diante, horas:minutos (ex.: 17:34 h:min).
 - Os dados ficam salvos neste navegador/aparelho, ligados ao nome do login. O backup completo, em Configurações, é a cópia que leva tudo para outro aparelho.
 - Mecânica é azul e Elétrica é laranja em Planos, Programação Semanal e Mapa de 52 Semanas.
+- No menu lateral, Documentação, Agenda PCM, Códigos Python e Dashboard Executivo ficam agrupados em **Ferramentas**: clique para abrir/fechar; o app lembra o estado neste aparelho.
 
 ## Índice
 
@@ -58,13 +59,15 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 ### Como usar
 
 1. Entre no app: o Dashboard é a primeira tela.
-2. Confira os cards MTBF, MTTR, Disponibilidade e Confiabilidade.
-3. Veja o Painel de Indicadores, o medidor de Disponibilidade (meta de 85%) e a evolução entre os últimos cálculos.
-4. Em Últimos Cálculos, clique num registro para abri-lo em Indicadores; Ver Todos abre o Histórico.
-5. Na busca do topo, digite um equipamento e aperte Enter para filtrar o Histórico.
+2. Se houver ordens vencidas, o banner vermelho no topo mostra o total por equipe (Mecânica/Elétrica) e as mais antigas, com número interno, externo TOTVS e dias de atraso; **Ver vencidas** abre Ordens já filtrada. Sem vencidas, o banner não aparece.
+3. Confira os cards MTBF, MTTR, Disponibilidade e Confiabilidade.
+4. Veja o Painel de Indicadores, o medidor de Disponibilidade (meta de 85%) e a evolução entre os últimos cálculos.
+5. Em Últimos Cálculos, clique num registro para abri-lo em Indicadores; Ver Todos abre o Histórico.
+6. Na busca do topo, digite um equipamento e aperte Enter para filtrar o Histórico.
 
 ### Regras importantes
 
+- Ordem vencida é ordem aberta (não concluída, encerrada nem cancelada) com data prevista anterior a hoje; o contador vermelho ao lado de Ordens de Manutenção no menu mostra quantas são.
 - Os cards e gráficos vêm do cálculo mais recente salvo em Indicadores; sem cálculo, aparecem vazios ou com --.
 - A evolução da Disponibilidade usa até os 5 cálculos mais recentes e precisa de pelo menos 2.
 - Tempos seguem a regra: abaixo de 60 em minutos (ex.: 49 min); de 60 em diante em horas:minutos (ex.: 17:34 h:min).
@@ -134,7 +137,7 @@ Atualizada em 17/12/2026, a pedido de Davidson: para não perder nem esquecer co
 
 1. Clique em Nova ordem. O número interno OM-ano-0001 é gerado sozinho. Se a ordem veio de outro sistema (ex.: TOTVS), preencha também o campo Número externo (TOTVS/outro sistema): ele aparece na lista junto do interno, na folha impressa e no CSV, e a busca encontra a ordem pelos dois números. Empresa sem sistema nenhum: deixe o externo vazio e use só o interno. Não dá para repetir o mesmo número externo em duas ordens.
 2. Preencha data de abertura, equipamento/TAG, setor, tipo, prioridade, solicitante, responsável/equipe, status, data prevista, HH prevista (tempo do serviço), quantidade de técnicos e descrição do serviço. A tela mostra a HH total calculada: HH prevista × técnicos (ex.: 2,5h × 2 técnicos = 5,0 HH). Falha/necessidade e materiais/recursos ajudam a preparar o serviço.
-3. Salve. Busque por OM, número externo (TOTVS), equipamento ou descrição e filtre por status, tipo e equipe. A lista mostra a equipe de cada ordem (Mecânica azul, Elétrica laranja) e a HH total; os cards de ordens abertas e HH em aberto trazem a quebra por equipe.
+3. Salve. Busque por OM, número externo (TOTVS), equipamento ou descrição e filtre por status, tipo, equipe e vencimento (só vencidas/sem vencidas). Ordem vencida mostra os dias de atraso em vermelho na data prevista. A lista mostra a equipe de cada ordem (Mecânica azul, Elétrica laranja) e a HH total; os cards de ordens abertas e HH em aberto trazem a quebra por equipe.
 4. No ícone de editar, atualize a ordem; no de imprimir, abra a folha A4 da OM para imprimir/salvar em PDF; no de excluir, apague a ordem.
 5. Marque o checklist da ordem tarefa por tarefa, conforme for executando: a barra mostra o progresso (ex.: 3 de 7). Marcar numa ordem já salva grava na hora e chama o aviso de backup. Ordem gerada de plano já nasce com as tarefas do plano como checklist marcável; em ordem manual, adicione/remova tarefas no formulário (campo Nova tarefa + Adicionar tarefa).
 6. Na conclusão, transcreva o apontamento do técnico: atividade/observação, nome, chapa/matrícula, data e hora de início e término, HH realizada e serviço executado/pendências. Mude o status para Concluída ou Encerrada e salve.
